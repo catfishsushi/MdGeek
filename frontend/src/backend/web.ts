@@ -437,7 +437,10 @@ export const webBackend: Backend = {
   onUpdateReady(fn) {
     updateReady = fn;
     void swRegistration.then((reg) => {
-      if (!reg) return;
+      if (!reg) {
+        void webBackend.checkForUpdate();
+        return;
+      }
       // Only an update if a version is already running; the very first install needs no reload.
       offerWorker = (worker: ServiceWorker) => {
         if (!navigator.serviceWorker.controller) return;
@@ -455,11 +458,8 @@ export const webBackend: Backend = {
       if (reg.waiting) offer(reg.waiting);
       watch(reg.installing); // a download that started before this code ran
       reg.addEventListener('updatefound', () => watch(reg.installing));
-      // The browser checks for a new version when the app starts. An app left open all day would miss
-      // it, so check again every 15 minutes, and whenever the window comes back into view or is
-      // clicked into from another program (at most every five minutes). A window that stays on
-      // screen never "comes back into view", so the click counts too. Each check fetches only the
-      // small sw.js file.
+      // Check the small sw.js file every 15 minutes and when the app becomes visible or gets focus
+      // again. Limit checks from visibility and focus changes to once every five minutes.
       let lastCheck = Date.now();
       const check = () => {
         lastCheck = Date.now();
@@ -473,6 +473,8 @@ export const webBackend: Backend = {
         if (document.visibilityState === 'visible') checkSoon();
       });
       window.addEventListener('focus', checkSoon);
+      // If the worker has no update in progress, check the version served by the website too.
+      if (!reg.waiting && !reg.installing) void webBackend.checkForUpdate();
     });
   },
 
@@ -488,16 +490,14 @@ export const webBackend: Backend = {
     }
     // Also ask the website which version it has. If it's newer but the update didn't arrive the usual
     // way, Reload starts fresh from the website, as Ctrl+Shift+R does.
-    let html: string;
+    let live: string;
     try {
-      html = await (await fetch('./', { cache: 'no-store' })).text();
+      const response = await fetch('./version.txt', { cache: 'no-store' });
+      if (!response.ok) return 'offline';
+      live = (await response.text()).trim();
     } catch {
       return 'offline';
     }
-    const live = new DOMParser()
-      .parseFromString(html, 'text/html')
-      .querySelector('meta[name="mdgeek-version"]')
-      ?.getAttribute('content');
     if (!live || live === __APP_VERSION__) return 'latest';
     updateReady?.(async () => {
       if ('serviceWorker' in navigator) {

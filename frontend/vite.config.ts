@@ -28,6 +28,7 @@ function installable(): Plugin {
     ],
     closeBundle() {
       const out = resolve(__dirname, 'dist-web');
+      writeFileSync(resolve(out, 'version.txt'), VERSION + '\n');
       const htmlPath = resolve(out, 'index.html');
       writeFileSync(htmlPath, addContentSecurityPolicy(readFileSync(htmlPath, 'utf8')));
       const html = readFileSync(htmlPath);
