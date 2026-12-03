@@ -1936,6 +1936,7 @@ const aboutBtn = $<HTMLButtonElement>('about-btn');
 const aboutMenu = $('about-menu');
 const checkBtn = $<HTMLButtonElement>('btn-check-updates');
 $('about-version').textContent = `Version ${__APP_VERSION__}`;
+$('sidebar-version').textContent = `Version ${__APP_VERSION__}`;
 aboutBtn.title = `MdGeek version ${__APP_VERSION__}` + (isWeb ? '. Click to check for updates.' : '');
 checkBtn.hidden = !isWeb;
 
