@@ -71,8 +71,11 @@
 .th-dark .node.active .ic { color: var(--md-accent); }
 
 /* Writing area: white on black, for both views. The formatting toolbar above it keeps the surface colour. */
-.th-dark #content .editor { background: var(--md-content); }
-.th-dark #content .editor .milkdown { --crepe-color-on-background: var(--md-content-text); }
+.th-dark #content {
+  --document-background: var(--md-content);
+  --document-ink: var(--md-content-text);
+}
+.th-dark #content .editor { background: var(--document-background); }
 .th-dark #content .editor .host > .cm-editor { color: var(--md-content-text); }
 .th-dark #content .editor .milkdown .ProseMirror :is(h1, h2, h3, h4, h5, strong) { color: var(--md-heading); }
 .th-dark #content .editor .milkdown .ProseMirror code,
