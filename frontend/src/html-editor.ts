@@ -266,6 +266,25 @@ export async function createHtmlEditor(
   const win = frame.contentWindow!;
   const doc = frame.contentDocument!;
 
+  const theme = doc.createElement('style');
+  theme.setAttribute(UI, '');
+  const appearance = getComputedStyle(parent);
+  const ink = appearance.getPropertyValue('--document-ink');
+  // Resolve theme images against the app in case the file sets its own base URL.
+  const background = appearance.getPropertyValue('--document-background').replace(
+    /url\("([^"]+)"\)/g, (_, url: string) => `url("${new URL(url, document.baseURI).href}")`,
+  );
+  const applyThemeDefaults = () => {
+    // A background on the file's html element already supplies the page background.
+    const root = win.getComputedStyle(doc.documentElement);
+    const pageBackground = root.backgroundImage === 'none' && root.backgroundColor === 'rgba(0, 0, 0, 0)'
+      ? `:where(body) { background: ${background}; }`
+      : '';
+    theme.textContent = `@layer { :where(html) { color: ${ink}; } ${pageBackground} }`;
+  };
+  applyThemeDefaults();
+  doc.head.prepend(theme);
+
   const ui = doc.createElement('style');
   ui.setAttribute(UI, '');
   ui.textContent =
@@ -593,6 +612,7 @@ export async function createHtmlEditor(
   /** Shows the page's CSS again in the Edit styles panel after table styling or undo changed it. */
   let cssPanelRef: CssPanel | null = null;
   function stylesChanged(): void {
+    applyThemeDefaults();
     cssPanelRef?.refresh();
   }
   const undo = () => swapTables(undoTables, redoTables, true) || (run('undo'), true);
@@ -1211,6 +1231,7 @@ export async function createHtmlEditor(
       doc,
       look,
       edited: () => {
+        applyThemeDefaults();
         forgetTableHistory();
         changed();
       },
@@ -1260,9 +1281,8 @@ export async function createHtmlEditor(
         const s = scroller();
         const top = s.scrollTop;
         clearFound();
-        // The page's own head and body are swapped in; the styles MdGeek adds for editing stay, last.
-        const ours = Array.from(doc.head.children).filter((el) => el.hasAttribute(UI));
-        doc.head.replaceChildren(...Array.from(fresh.head.childNodes, (n) => doc.importNode(n, true)), ...ours);
+        const ours = Array.from(doc.head.children).filter((el) => el !== theme && el.hasAttribute(UI));
+        doc.head.replaceChildren(theme, ...Array.from(fresh.head.childNodes, (n) => doc.importNode(n, true)), ...ours);
         doc.body.replaceWith(doc.importNode(fresh.body, true));
         s.scrollTop = top;
         saved = null;
