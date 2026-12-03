@@ -25,8 +25,11 @@ opened straight from disk, without installing or offline use.
 
 ## Building
 
-- **Desktop app:** `wails build` in the repo root. The installer is `build/bin/MdGeek-amd64-installer.exe`
-  when built with `wails build -nsis`.
+- **Linux Mint 22 desktop app:** Run `make desktop` in the repo root. It uses WebKitGTK 4.1 and
+  rebuilds `build/bin/MdGeek` in place. Close MdGeek before rebuilding and reopen it from the
+  desktop menu afterward.
+- **Windows desktop app:** Run `wails build` in the repo root. Use `wails build -nsis` to create
+  `build/bin/MdGeek-amd64-installer.exe`.
 - **Browser version:** `cd frontend`, then `npm run build:web`. Output is `frontend/dist-web/`.
   `npm run preview:web` serves it at http://localhost:4173, where installing and offline use work
   without HTTPS.
