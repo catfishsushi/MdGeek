@@ -73,6 +73,24 @@ async function prepare(doc: Document, baseDir: string): Promise<void> {
 }
 
 const IMPLIED = 'data-mdg-implied';
+const NATIVE_FRAGMENT = 'about:srcdoc#';
+
+/** WebKit can block the parent's event listeners in an iframe with scripts disabled. */
+function frameEventsWork(doc: Document): boolean {
+  const event = new Event('mdgeek-frame-probe', { cancelable: true });
+  const received = (event: Event) => event.preventDefault();
+  doc.addEventListener(event.type, received, { once: true });
+  const handled = !doc.dispatchEvent(event);
+  doc.removeEventListener(event.type, received);
+  return handled;
+}
+
+/** Give WebKit links that it can follow inside srcdoc without running a click handler. */
+function prepareNativeFragmentLinks(doc: Document): void {
+  for (const link of doc.querySelectorAll('a[href^="#"]')) {
+    swapAttr(link, 'href', NATIVE_FRAGMENT + link.getAttribute('href')!.slice(1));
+  }
+}
 
 /** A copy of the page with everything MdGeek changed put back. `restore` false keeps the changes, for showing it. */
 function cleanCopy(doc: Document, restore = true): HTMLElement {
@@ -265,6 +283,8 @@ export async function createHtmlEditor(
   const frame = await makeFrame(main, await framedHtml(text, filePath), 'allow-same-origin');
   const win = frame.contentWindow!;
   const doc = frame.contentDocument!;
+  const nativeFragments = !frameEventsWork(doc);
+  if (nativeFragments) prepareNativeFragmentLinks(doc);
 
   const theme = doc.createElement('style');
   theme.setAttribute(UI, '');
@@ -290,6 +310,11 @@ export async function createHtmlEditor(
   ui.textContent =
     '::highlight(find-match){background-color:rgba(255,196,0,.35)}' +
     '::highlight(find-current){background-color:rgba(255,140,0,.75)}' +
+    'a[href^="#"], a[href^="#"] * {cursor:pointer}' +
+    // WebKit follows links in design mode when their text is read-only.
+    (nativeFragments ? `a[href^="${NATIVE_FRAGMENT}"][${WAS}href] {
+      -webkit-user-modify: read-only !important; cursor: pointer;
+    }` : '') +
     // Empty table cells get some room while editing, so there's something to click. Only this view
     // has this rule; it isn't saved, and cells with anything in them size as the page says.
     ':is(td,th):is(:empty,:has(>br:only-child)){min-width:3em;height:1.5em}';
@@ -315,6 +340,7 @@ export async function createHtmlEditor(
   let base = writeOut(doc, text);
   let fileText = text;
   const changed = () => {
+    if (nativeFragments) prepareNativeFragmentLinks(doc);
     const now = mergeEdit(text, base, writeOut(doc, text));
     if (now !== fileText) onChange((fileText = now));
   };
@@ -1148,23 +1174,37 @@ export async function createHtmlEditor(
     });
     if (!window.dispatchEvent(copy)) e.preventDefault();
   });
-  // Links open with Ctrl+Click, as in the Markdown view; a plain click places the cursor.
-  const linkAt = (e: Event) => (e.target as Element).closest?.('a[href]');
+  // Section links stay in the preview. Other links use Ctrl+Click, as in the Markdown view.
+  const linkAt = (e: Event) => elementOf(e.target as Node | null)?.closest('a[href]');
   doc.addEventListener('click', (e) => {
     const a = linkAt(e);
     if (!a) return;
     e.preventDefault();
-    if (!(e.ctrlKey || e.metaKey)) return;
     const href = a.getAttribute('href') ?? '';
-    if (href.startsWith('#')) doc.getElementById(decodeURIComponent(href.slice(1)))?.scrollIntoView();
-    else if (!isScriptUrl(href)) onLink(href);
+    if (href.startsWith('#')) {
+      if (e.shiftKey) return; // Shift+Click extends the selection for editing.
+      const fragment = href.slice(1);
+      let name = fragment;
+      try {
+        name = decodeURIComponent(fragment);
+      } catch {
+        // A literal percent sign can still be part of the target's name.
+      }
+      const target = doc.getElementById(name) ??
+        Array.from(doc.getElementsByName(name)).find((el) => el.localName === 'a');
+      if (target) target.scrollIntoView();
+      else if (!name || name.toLowerCase() === 'top') win.scrollTo(0, 0);
+    } else if ((e.ctrlKey || e.metaKey) && !isScriptUrl(href)) {
+      onLink(href);
+    }
   }, true);
   doc.addEventListener('auxclick', (e) => {
     if (linkAt(e)) e.preventDefault();
   }, true);
   doc.addEventListener('mouseover', (e) => {
     const a = linkAt(e);
-    frame.title = a ? `${a.getAttribute('href')}\nCtrl+Click to open` : 'Page';
+    const href = a?.getAttribute('href');
+    frame.title = href ? (href.startsWith('#') ? href : `${href}\nCtrl+Click to open`) : 'Page';
   });
   // Dropped files would replace the page (or the whole app); the desktop app opens them from the
   // window instead. Some file managers send a dropped file only as a link (text/uri-list), so that counts too.
@@ -1284,6 +1324,7 @@ export async function createHtmlEditor(
         const ours = Array.from(doc.head.children).filter((el) => el !== theme && el.hasAttribute(UI));
         doc.head.replaceChildren(theme, ...Array.from(fresh.head.childNodes, (n) => doc.importNode(n, true)), ...ours);
         doc.body.replaceWith(doc.importNode(fresh.body, true));
+        if (nativeFragments) prepareNativeFragmentLinks(doc);
         s.scrollTop = top;
         saved = null;
         forgetTableHistory();
