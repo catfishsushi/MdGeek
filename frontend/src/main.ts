@@ -22,6 +22,7 @@ import { basename, dirname, docKind, isEditablePath, resolveLink } from './paths
 import { createHtmlEditor, printHtml, DOC_ZOOM_EVENT } from './html-editor';
 import { documentCss, renderPrintable, renderStandalone } from './render';
 import { Tree, TreeItem } from './tree';
+import type { TerminalTab } from './terminal';
 
 type View = 'wysiwyg' | 'source';
 type ThemeSetting = 'light' | 'dark' | 'retro' | 'scifi' | 'fantasy' | 'neutral' | 'dusk';
@@ -51,7 +52,14 @@ interface Split {
 }
 
 /** One entry in the tab bar: a single file, or a split pair. */
-type Entry = Tab | Split;
+type Entry = Tab | Split | TerminalTab;
+
+interface TabGroup {
+  name: string;
+  lastActive: Entry;
+  button: HTMLButtonElement;
+  label: Text;
+}
 
 /** A find bar, and its search in one view of a file. */
 interface Find {
@@ -83,6 +91,7 @@ const POLL_MS = 2000;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const tabsEl = $('tabs');
+const groupTabsEl = $('group-tabs');
 const panesEl = $('panes');
 const emptyEl = $('empty');
 const toastEl = $('toast');
@@ -170,11 +179,17 @@ function makePane(): Pane {
 const panes = [makePane(), makePane()] as const;
 let entries: Entry[] = [];
 let current: Entry | null = null; // the tab bar entry being shown
+const tabGroups = new WeakMap<Entry, TabGroup>();
+const openGroups = () => new Set(entries.flatMap((entry) => tabGroups.get(entry) ?? []));
 let focused: Pane = panes[0];
 let defaultView: View = 'wysiwyg';
 
 const isSplitEntry = (e: Entry): e is Split => 'left' in e;
-const filesOf = (e: Entry): Tab[] => (isSplitEntry(e) ? [e.left, e.right] : [e]);
+const isTerminal = (e: Entry): e is TerminalTab => 'terminalNumber' in e;
+const filesOf = (e: Entry): Tab[] => isTerminal(e) ? [] : isSplitEntry(e) ? [e.left, e.right] : [e];
+const entryKey = (e: Entry) => isTerminal(e) ? 'terminal:' + e.terminalNumber : 'file:' + filesOf(e)[0].path;
+const terminalButtons = new WeakMap<TerminalTab, HTMLElement>();
+const terminalTitle = (tab: TerminalTab) => tab.name || 'Terminal ' + tab.terminalNumber;
 const isSplit = () => !!current && isSplitEntry(current);
 const allTabs = () => entries.flatMap(filesOf);
 /** The tab bar entry a file is in, or undefined once it's closed. */
@@ -497,12 +512,69 @@ function renderStatus(pane: Pane): void {
 const SPLIT_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>';
 
-/** The tab bar: one tab per file, a joined tab per split pair, then the split button. */
+const FOLDER_SVG =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+
+const tabColors = new WeakMap<Entry, string>();
+const documentTabColor = '#168bff';
+
+function applyTabColor(element: HTMLElement, entry: Entry): void {
+  const color = isTerminal(entry)
+    ? (entry.assistantActive ? '#ff4040' : '#80ff00')
+    : tabColors.get(entry) ?? documentTabColor;
+  element.classList.add('custom-color');
+  element.style.setProperty('--tab-color', color);
+}
+
+/** The tab bar shows documents, split pairs, and terminals. */
 function renderTabs(): void {
   for (const pane of panes) renderStatus(pane);
-  tabsEl.replaceChildren(...entries.map(entryElement));
+  const activeGroup = current ? tabGroups.get(current) : undefined;
+  if (activeGroup && current) activeGroup.lastActive = current;
+  const groups = openGroups();
+  const groupButtons = new Set([...groups].map((group) => group.button));
+  for (const button of tabsEl.querySelectorAll('.tab-group')) {
+    if (!groupButtons.has(button as HTMLButtonElement)) button.remove();
+  }
+  const focusedTab = document.activeElement?.closest('.tab');
+  const focusedKey = focusedTab instanceof HTMLElement ? focusedTab.dataset.entry : undefined;
+  let focusAfterRender: HTMLElement | undefined;
+  for (const row of [tabsEl, groupTabsEl]) {
+    row.querySelectorAll(':scope > :not(.terminal-tab, .tab-group)').forEach((element) => element.remove());
+  }
+  let topIndex = 0;
+  let groupIndex = 0;
+  for (const entry of entries) {
+    const group = tabGroups.get(entry);
+    if (group && groups.delete(group)) {
+      group.label.data = group.name;
+      group.button.setAttribute('aria-expanded', String(group === activeGroup));
+      placeTab(tabsEl, group.button, topIndex++);
+    }
+    if (group && group !== activeGroup) {
+      if (isTerminal(entry)) terminalButtons.get(entry)?.remove();
+      continue;
+    }
+    let element = isTerminal(entry) ? terminalButtons.get(entry) : undefined;
+    if (!element) {
+      element = entryElement(entry);
+      if (isTerminal(entry)) terminalButtons.set(entry, element);
+    }
+    if (isTerminal(entry)) {
+      element.classList.toggle('active', entry === current);
+      const name = element.querySelector('.terminal-tab-name')!;
+      const title = terminalTitle(entry);
+      if (name.textContent !== title) name.textContent = title;
+      name.setAttribute('aria-selected', String(entry === current));
+      name.setAttribute('title', title + ' (double-click or F2 to rename)');
+      element.querySelector('.close')!.setAttribute('aria-label', 'Close ' + title);
+    }
+    if (focusedKey === entryKey(entry) && !focusedTab?.isConnected) focusAfterRender = element;
+    if (group) placeTab(groupTabsEl, element, groupIndex++);
+    else placeTab(tabsEl, element, topIndex++);
+  }
   // Only a single file can be split. A split tab is already split; Ctrl+\ pulls it apart.
-  if (current && !isSplitEntry(current)) {
+  if (current && !isSplitEntry(current) && !isTerminal(current)) {
     const split = document.createElement('button');
     split.className = 'split';
     split.innerHTML = SPLIT_SVG;
@@ -515,6 +587,12 @@ function renderTabs(): void {
     tabsEl.appendChild(split);
   }
   renderFocus();
+  focusAfterRender?.focus({ preventScroll: true });
+}
+
+function placeTab(row: HTMLElement, tab: HTMLElement, index: number): void {
+  const previous = row.children[index];
+  if (tab !== previous) row.insertBefore(tab, previous ?? null);
 }
 
 /** A file's name, its "unsaved" or "changed on disk" mark, and its close button. */
@@ -550,8 +628,41 @@ function fileParts(tab: Tab): HTMLElement[] {
 function entryElement(entry: Entry): HTMLElement {
   const el = document.createElement('div');
   el.className = 'tab' + (entry === current ? ' active' : '');
+  el.tabIndex = isTerminal(entry) ? -1 : 0;
   el.draggable = true;
-  if (isSplitEntry(entry)) {
+  el.dataset.entry = entryKey(entry);
+  applyTabColor(el, entry);
+  el.addEventListener('contextmenu', (event) => showTabMenu(event, entry, el));
+  el.addEventListener('keydown', (event) => {
+    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) showTabMenu(event, entry, el);
+    if (event.target === el && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      activateEntry(entry);
+    }
+  });
+  if (isTerminal(entry)) {
+    el.classList.add('terminal-tab');
+    const name = document.createElement('button');
+    name.type = 'button';
+    name.className = 'terminal-tab-name';
+    name.role = 'tab';
+    const close = document.createElement('button');
+    close.className = 'close';
+    close.textContent = '×';
+    close.addEventListener('click', (event) => {
+      event.stopPropagation();
+      closeTerminal(entry);
+    });
+    el.append(name, close);
+    el.addEventListener('click', () => {
+      if (current !== entry) activateEntry(entry);
+      else entry.screen.querySelector<HTMLElement>('textarea')?.focus();
+    });
+    name.addEventListener('dblclick', () => renameTerminal(entry));
+    el.addEventListener('auxclick', (event) => {
+      if (event.button === 1) closeTerminal(entry);
+    });
+  } else if (isSplitEntry(entry)) {
     // A joined tab: each half shows its own file, and clicking one works in that side.
     el.classList.add('joined');
     el.title = `${entry.left.path}\n${entry.right.path}\nCtrl+\\ to separate`;
@@ -593,7 +704,7 @@ function entryElement(entry: Entry): HTMLElement {
   }
 
   // Dragging reorders the tab bar. A split pair moves as one.
-  const key = filesOf(entry)[0].path;
+  const key = entryKey(entry);
   el.addEventListener('dragstart', (e) => e.dataTransfer?.setData('text/mdgeek-tab', key));
   el.addEventListener('dragover', (e) => {
     if (e.dataTransfer?.types.includes('text/mdgeek-tab')) {
@@ -604,9 +715,8 @@ function entryElement(entry: Entry): HTMLElement {
   el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
   el.addEventListener('drop', (e) => {
     e.preventDefault();
-    const dragged = allTabs().find((t) => t.path === e.dataTransfer?.getData('text/mdgeek-tab'));
-    const from = dragged && entryOf(dragged);
-    if (from && from !== entry) {
+    const from = entries.find((candidate) => entryKey(candidate) === e.dataTransfer?.getData('text/mdgeek-tab'));
+    if (from && from !== entry && tabGroups.get(from) === tabGroups.get(entry)) {
       entries.splice(entries.indexOf(from), 1);
       entries.splice(entries.indexOf(entry), 0, from);
     }
@@ -668,7 +778,10 @@ function renderPermissionBanner(pane: Pane, tab: Tab): void {
 function renderChrome(): void {
   const any = entries.length > 0;
   emptyEl.hidden = any;
-  panesEl.hidden = !any;
+  const terminal = current && isTerminal(current) ? current : null;
+  panesEl.hidden = !current || !!terminal;
+  $('terminal-screens').hidden = !terminal;
+  for (const entry of entries) if (isTerminal(entry)) entry.show(entry === terminal);
   panesEl.classList.toggle('split', isSplit());
   panes[1].el.hidden = !isSplit();
   splitter.hidden = !isSplit();
@@ -688,16 +801,22 @@ function renderChrome(): void {
 function renderFocus(): void {
   for (const pane of panes) pane.el.classList.toggle('focused', pane === focused);
   const active = focused.active;
-  tabsEl.querySelectorAll<HTMLElement>('.half').forEach((h) => h.classList.toggle('on', h.dataset.path === active?.path));
+  for (const row of [tabsEl, groupTabsEl]) {
+    row.querySelectorAll<HTMLElement>('.half').forEach((h) => h.classList.toggle('on', h.dataset.path === active?.path));
+  }
   // An HTML file is already HTML, so it has nothing to export as HTML.
   $('btn-export-html').toggleAttribute('disabled', !active || kindOf(active) === 'html');
   $('btn-export-pdf').toggleAttribute('disabled', !active);
+  for (const button of $('zoom-grp').querySelectorAll('button')) {
+    button.disabled = !!current && isTerminal(current);
+  }
   document.querySelectorAll<HTMLElement>('#view-toggle button').forEach((b) => {
     b.classList.toggle('active', !!active && b.dataset.view === active.view);
     b.setAttribute('aria-pressed', String(!!active && b.dataset.view === active.view));
     b.toggleAttribute('disabled', !active);
   });
-  document.title = active ? `${basename(active.path)} - MdGeek` : 'MdGeek';
+  const title = active ? basename(active.path) : current && isTerminal(current) ? terminalTitle(current) : '';
+  document.title = title ? title + ' - MdGeek' : 'MdGeek';
   tree.setActive(active?.path ?? null);
 }
 
@@ -920,6 +1039,237 @@ function activate(tab: Tab): void {
   refresh();
   rememberWorkPath(tab.path);
 }
+
+function activateEntry(entry: Entry): void {
+  if (isTerminal(entry)) {
+    current = entry;
+    refresh();
+  } else {
+    activate(filesOf(entry)[0]);
+  }
+}
+
+function isTerminalKey(event: KeyboardEvent): boolean {
+  return event.target instanceof Element && !!event.target.closest('.terminal-screen');
+}
+
+function closeTerminal(tab: TerminalTab): void {
+  const index = entries.indexOf(tab);
+  if (index < 0) return;
+  entries.splice(index, 1);
+  terminalButtons.get(tab)?.remove();
+  tab.close();
+  if (current === tab) current = entries[Math.min(index, entries.length - 1)] ?? null;
+  refresh();
+}
+
+const terminalRename = $<HTMLDialogElement>('terminal-rename');
+const terminalNameInput = terminalRename.querySelector('input')!;
+let renameTarget: TerminalTab | null = null;
+
+function renameTerminal(tab: TerminalTab): void {
+  renameTarget = tab;
+  terminalRename.returnValue = '';
+  terminalNameInput.placeholder = 'Terminal ' + tab.terminalNumber;
+  terminalNameInput.value = tab.name;
+  terminalRename.showModal();
+  terminalNameInput.select();
+}
+
+$('btn-terminal-rename-cancel').addEventListener('click', () => terminalRename.close());
+terminalRename.addEventListener('close', () => {
+  if (renameTarget && terminalRename.returnValue === 'rename') {
+    renameTarget.name = terminalNameInput.value.trim();
+    renderTabs();
+  }
+  if (renameTarget === current && renameTarget) {
+    renameTarget.screen.querySelector<HTMLElement>('textarea')?.focus();
+  }
+  renameTarget = null;
+});
+
+const tabMenu = $('tab-menu');
+const tabColorButton = $<HTMLButtonElement>('btn-tab-color');
+const tabRenameButton = $<HTMLButtonElement>('btn-tab-rename');
+const tabColorDialog = $<HTMLDialogElement>('tab-color-dialog');
+const tabColorInput = tabColorDialog.querySelector('input')!;
+type TabMenuTarget = { entry: Entry; element: HTMLElement };
+let tabMenuTarget: TabMenuTarget | null = null;
+let tabColorTarget: TabMenuTarget | null = null;
+
+function showTabMenu(event: MouseEvent | KeyboardEvent, entry: Entry, element: HTMLElement): void {
+  event.preventDefault();
+  tabMenuTarget = { entry, element };
+  tabRenameButton.hidden = !isTerminal(entry);
+  tabColorButton.hidden = isTerminal(entry);
+  tabMenu.hidden = false;
+  const anchor = element.getBoundingClientRect();
+  const x = event instanceof MouseEvent && event.clientX ? event.clientX : anchor.left;
+  const y = event instanceof MouseEvent && event.clientY ? event.clientY : anchor.bottom;
+  tabMenu.style.left = Math.max(0, Math.min(x, innerWidth - tabMenu.offsetWidth)) + 'px';
+  tabMenu.style.top = Math.max(0, Math.min(y, innerHeight - tabMenu.offsetHeight)) + 'px';
+  (isTerminal(entry) ? tabRenameButton : tabColorButton).focus();
+}
+
+function closeTabMenu(refocus = false): void {
+  tabMenu.hidden = true;
+  if (refocus) tabMenuTarget?.element.focus({ preventScroll: true });
+  tabMenuTarget = null;
+}
+
+const groupDialog = $<HTMLDialogElement>('tab-group-dialog');
+const groupChoice = $('tab-group-choice');
+const groupSelect = groupChoice.querySelector('select')!;
+const groupName = $('tab-group-name');
+const groupInput = groupName.querySelector('input')!;
+const ungroupButton = $('btn-ungroup');
+let groupTarget: Entry | TabGroup | null = null;
+let groupChoices: TabGroup[] = [];
+
+function makeTabGroup(name: string, entry: Entry): TabGroup {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'tab-group';
+  button.title = 'Right-click or press Shift+F10 to edit the group';
+  button.setAttribute('aria-controls', groupTabsEl.id);
+  button.innerHTML = FOLDER_SVG;
+  const label = document.createTextNode(name);
+  button.append(label);
+  const group = { name, lastActive: entry, button, label };
+  button.addEventListener('click', () => {
+    if (current && tabGroups.get(current) === group) return;
+    const last = entries.includes(group.lastActive) && tabGroups.get(group.lastActive) === group
+      ? group.lastActive
+      : entries.find((entry) => tabGroups.get(entry) === group);
+    if (last) activateEntry(last);
+  });
+  const edit = (event: Event) => {
+    event.preventDefault();
+    openGroupDialog(group);
+  };
+  button.addEventListener('contextmenu', edit);
+  button.addEventListener('keydown', (event) => {
+    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) edit(event);
+  });
+  return group;
+}
+
+function updateGroupNameField(): void {
+  const needsName = groupChoice.hidden || groupSelect.value === 'new';
+  groupName.hidden = !needsName;
+  groupInput.required = needsName;
+}
+
+function openGroupDialog(target: Entry | TabGroup): void {
+  groupTarget = target;
+  const editing = 'button' in target;
+  $('tab-group-title').textContent = editing ? 'Edit tab group' : 'Move to group';
+  groupChoice.hidden = editing;
+  ungroupButton.hidden = !editing;
+  groupInput.value = editing ? target.name : '';
+  if (!editing) {
+    groupChoices = [...openGroups()];
+    groupSelect.replaceChildren(
+      new Option('New group', 'new'),
+      ...groupChoices.map((group, index) => new Option(group.name, String(index))),
+      new Option('No group', 'none'),
+    );
+    const group = tabGroups.get(target);
+    groupSelect.value = group ? String(groupChoices.indexOf(group)) : 'new';
+  }
+  updateGroupNameField();
+  groupInput.setCustomValidity('');
+  groupDialog.returnValue = '';
+  groupDialog.showModal();
+  if (editing) groupInput.select();
+  else groupSelect.focus();
+}
+
+groupSelect.addEventListener('change', updateGroupNameField);
+groupInput.addEventListener('input', () => groupInput.setCustomValidity(''));
+ungroupButton.addEventListener('click', () => groupDialog.close('ungroup'));
+$('btn-tab-group-cancel').addEventListener('click', () => groupDialog.close());
+groupDialog.querySelector('form')!.addEventListener('submit', (event) => {
+  if (event.submitter?.getAttribute('value') !== 'apply' || groupName.hidden || groupInput.value.trim()) return;
+  event.preventDefault();
+  groupInput.setCustomValidity('Enter a group name.');
+  groupInput.reportValidity();
+});
+groupDialog.addEventListener('close', () => {
+  const target = groupTarget;
+  groupTarget = null;
+  const result = groupDialog.returnValue;
+  const name = groupInput.value.trim();
+  if (!target) return;
+  if ('button' in target) {
+    if (result === 'apply' && name) target.name = name;
+    else if (result === 'ungroup') {
+      for (const entry of entries) if (tabGroups.get(entry) === target) tabGroups.delete(entry);
+    }
+    renderTabs();
+    if (result === 'ungroup' && current) focusTabEntry(current);
+  } else if (result === 'apply' && entries.includes(target)) {
+    const choice = groupSelect.value;
+    if (choice === 'none') tabGroups.delete(target);
+    else {
+      const group = choice === 'new' ? makeTabGroup(name, target) : groupChoices[Number(choice)];
+      if (group) tabGroups.set(target, group);
+    }
+    if (current === target) renderTabs();
+    else activateEntry(target);
+    focusTabEntry(target);
+  }
+  groupChoices = [];
+});
+
+function focusTabEntry(entry: Entry): void {
+  const row = tabGroups.has(entry) ? groupTabsEl : tabsEl;
+  const tab = Array.from(row.querySelectorAll<HTMLElement>('.tab')).find((tab) => tab.dataset.entry === entryKey(entry));
+  (tab?.querySelector<HTMLElement>('.terminal-tab-name') ?? tab)?.focus();
+}
+
+$('btn-tab-group').addEventListener('click', () => {
+  const entry = tabMenuTarget?.entry;
+  closeTabMenu(true);
+  if (entry && entries.includes(entry)) openGroupDialog(entry);
+});
+
+tabColorButton.addEventListener('click', () => {
+  tabColorTarget = tabMenuTarget;
+  closeTabMenu(true);
+  if (!tabColorTarget) return;
+  tabColorInput.value = tabColors.get(tabColorTarget.entry) ?? documentTabColor;
+  tabColorDialog.returnValue = '';
+  tabColorDialog.showModal();
+});
+$('btn-tab-color-reset').addEventListener('click', () => tabColorDialog.close('reset'));
+$('btn-tab-color-cancel').addEventListener('click', () => tabColorDialog.close());
+tabColorDialog.addEventListener('close', () => {
+  const target = tabColorTarget;
+  tabColorTarget = null;
+  if (!target || !entries.includes(target.entry)) return;
+  if (tabColorDialog.returnValue === 'apply') tabColors.set(target.entry, tabColorInput.value);
+  else if (tabColorDialog.returnValue === 'reset') tabColors.delete(target.entry);
+  else return;
+  if (target.element.isConnected) applyTabColor(target.element, target.entry);
+  else renderTabs();
+});
+tabRenameButton.addEventListener('click', () => {
+  const entry = tabMenuTarget?.entry;
+  closeTabMenu(true);
+  if (entry && isTerminal(entry)) renameTerminal(entry);
+});
+document.addEventListener('pointerdown', (event) => {
+  if (event.target instanceof Node && !tabMenu.contains(event.target)) closeTabMenu();
+});
+tabMenu.addEventListener('focusout', (event) => {
+  if (event.relatedTarget instanceof Node && !tabMenu.contains(event.relatedTarget)) closeTabMenu();
+});
+tabMenu.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  closeTabMenu(true);
+});
 
 // ---------- new files ----------
 // New asks where to save, starting in the folder of the file last worked on (remembered between
@@ -1156,9 +1506,13 @@ async function renderEmptyRecent(): Promise<void> {
 /** Joins a single file's tab with the current one. The current file stays on the left. */
 function joinWith(tab: Tab): void {
   const cur = current;
-  if (!cur || isSplitEntry(cur) || cur === tab || entryOf(tab) !== tab) return;
+  if (!cur || isSplitEntry(cur) || isTerminal(cur) || cur === tab || entryOf(tab) !== tab) return;
   entries.splice(entries.indexOf(tab), 1);
   const split: Split = { left: cur, right: tab };
+  const group = tabGroups.get(cur);
+  if (group) tabGroups.set(split, group);
+  tabGroups.delete(cur);
+  tabGroups.delete(tab);
   entries.splice(entries.indexOf(cur), 1, split);
   current = split;
   focused = panes[1];
@@ -1167,6 +1521,11 @@ function joinWith(tab: Tab): void {
 
 /** Turns a split back into two ordinary tabs, keeping the side in use on screen. */
 function separate(split: Split): void {
+  const group = tabGroups.get(split);
+  if (group) {
+    tabGroups.set(split.left, group);
+    tabGroups.set(split.right, group);
+  }
   entries.splice(entries.indexOf(split), 1, split.left, split.right);
   if (current === split) {
     current = focused === panes[1] ? split.right : split.left;
@@ -1177,7 +1536,7 @@ function separate(split: Split): void {
 
 /** The split button and Ctrl+\: on a single file, opens the menu for picking what goes beside it. On a split, separates it. */
 function splitAction(): void {
-  if (!current) return;
+  if (!current || isTerminal(current)) return;
   if (isSplitEntry(current)) separate(current);
   else if (splitMenu.hidden) openSplitMenu();
   else closeSplitMenu(true);
@@ -1201,7 +1560,7 @@ function openSplitMenu(): void {
   const btn = splitButton();
   if (!btn) return;
   // Files already in another split stay where they are.
-  const singles = entries.filter((e): e is Tab => !isSplitEntry(e) && e !== current);
+  const singles = entries.filter((e): e is Tab => !isSplitEntry(e) && !isTerminal(e) && e !== current);
   const items: [string, () => void][] = singles.map((t) => [basename(t.path), () => joinWith(t)]);
   items.push(['Open file…', () => void pickFileBeside()]);
   const head = document.createElement('div');
@@ -1457,6 +1816,8 @@ async function closeTab(tab: Tab): Promise<void> {
   const i = entries.indexOf(entry);
   if (isSplitEntry(entry)) {
     const other = entry.left === tab ? entry.right : entry.left;
+    const group = tabGroups.get(entry);
+    if (group) tabGroups.set(other, group);
     entries.splice(i, 1, other);
     if (current === entry) current = other;
   } else {
@@ -1705,7 +2066,14 @@ document.querySelectorAll<HTMLElement>('#view-toggle button').forEach((b) =>
 window.addEventListener(
   'keydown',
   (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    if (e.key === 'F2' && current && isTerminal(current) && !document.querySelector('dialog[open]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      renameTerminal(current);
+      return;
+    }
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('dialog[open]')) return;
+    if (e.key !== 'Tab' && isTerminalKey(e)) return;
     const key = e.key.toLowerCase();
     // Shortcuts act on the file in use (in a split, the side last clicked or typed in).
     const active = focused.active;
@@ -1721,6 +2089,9 @@ window.addEventListener(
     } else if (key === 's' && active) {
       e.preventDefault();
       void saveNow(active);
+    } else if (key === 'w' && current && isTerminal(current)) {
+      e.preventDefault();
+      closeTerminal(current);
     } else if (key === 'w' && active) {
       e.preventDefault();
       void closeTab(active);
@@ -1734,7 +2105,7 @@ window.addEventListener(
       e.preventDefault();
       const step = e.shiftKey ? -1 : 1;
       const next = entries[(entries.indexOf(current) + step + entries.length) % entries.length];
-      activate(filesOf(next)[0]);
+      activateEntry(next);
     } else if (e.code === 'Backslash' && e.shiftKey && active) {
       e.preventDefault();
       toggleStacked(focused);
@@ -1792,7 +2163,7 @@ zoomResetBtn.addEventListener('click', () => setDocZoom(1));
 window.addEventListener(
   'keydown',
   (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || isTerminalKey(e) || document.querySelector('dialog[open]')) return;
     if (e.key === '=' || e.key === '+') setDocZoom(docZoom + ZOOM_STEP);
     else if (e.key === '-' || e.key === '_') setDocZoom(docZoom - ZOOM_STEP);
     else if (e.key === '0' && !e.shiftKey) setDocZoom(1);
@@ -1850,7 +2221,7 @@ let escBusy = false;
 window.addEventListener(
   'keydown',
   (e) => {
-    if (e.key === 'Escape') escBusy = escHasWork();
+    if (e.key === 'Escape') escBusy = isTerminalKey(e) || escHasWork();
     else if (e.key === 'F11' && !(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey)) {
       e.preventDefault();
       setFullScreen(!fullScreen);
@@ -1987,3 +2358,24 @@ void loadSavedTheme()
     if (items.length) await tree.restore(items);
   })
   .then(() => backend.startupPaths().then(openPaths));
+
+if (import.meta.env.MODE !== 'web') {
+  void import('./terminal').then(({ terminalTools }) => terminalTools($('terminal-screens'), $('content'), toast))
+    .then((tools) => {
+      if (!tools) return;
+      const open = $('btn-new-terminal');
+      const style = $('btn-terminal-style');
+      $('app').classList.add('terminal-enabled');
+      $('terminal-actions').hidden = false;
+      open.addEventListener('click', () => {
+        const path = focused.active?.path || lastWorkPath;
+        const tab = tools.create(path ? dirname(path) : '', (changedTab) => {
+          const button = terminalButtons.get(changedTab);
+          if (button) applyTabColor(button, changedTab);
+        });
+        entries.push(tab);
+        activateEntry(tab);
+      });
+      style.addEventListener('click', tools.style);
+    }).catch((error) => toast('Could not load the terminal. ' + error));
+}

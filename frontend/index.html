@@ -86,10 +86,18 @@
             </footer>
         </aside>
         <section id="content">
-            <div id="tabs" class="tabs" role="tablist"></div>
+            <div id="tab-strip">
+                <div id="tabs" class="tabs" role="tablist"></div>
+                <div id="terminal-actions" hidden>
+                    <button id="btn-new-terminal" class="btn">New Terminal</button>
+                    <button id="btn-terminal-style" class="btn">Styling</button>
+                </div>
+            </div>
+            <div id="group-tabs" class="tabs" role="group" aria-label="Grouped tabs"></div>
             <!-- One file across the width, or two side by side for a split tab. main.ts builds the
                  two sides from the template. -->
             <div id="panes" hidden></div>
+            <div id="terminal-screens" hidden></div>
             <template id="pane-tpl">
                 <div class="pane">
                     <div class="dochead" hidden>
@@ -140,5 +148,72 @@
 </div>
 <div id="print-root"></div>
 <script src="./src/main.ts" type="module"></script>
+<dialog id="terminal-style" class="dialog compact-dialog" aria-labelledby="terminal-style-title">
+    <form method="dialog">
+        <h2 id="terminal-style-title">Terminal styling</h2>
+        <div class="terminal-fields">
+            <label>Terminal font <input name="fontFamily" type="text" required></label>
+            <label>Terminal font size (px) <input name="fontSize" type="number" min="8" max="48" required></label>
+            <label>Terminal text color <input name="foreground" type="color"></label>
+            <label>Terminal background <input name="background" type="color"></label>
+            <label>Tab font <input name="tabFont" type="text" required></label>
+            <label>Tab font size (px) <input name="tabSize" type="number" min="8" max="32" required></label>
+            <label>Tab font weight
+                <select name="tabWeight">
+                    <option value="300">Light</option>
+                    <option value="400">Regular</option>
+                    <option value="500">Medium</option>
+                    <option value="600">Semibold</option>
+                    <option value="700">Bold</option>
+                </select>
+            </label>
+            <label>Tab font style
+                <select name="tabStyle">
+                    <option value="normal">Normal</option>
+                    <option value="italic">Italic</option>
+                </select>
+            </label>
+        </div>
+        <div class="dialog-foot"><button class="btn">Done</button></div>
+    </form>
+</dialog>
+<dialog id="terminal-rename" class="dialog compact-dialog" aria-labelledby="terminal-rename-title">
+    <form method="dialog">
+        <h2 id="terminal-rename-title">Rename terminal</h2>
+        <label>Tab name <input name="title" type="text" maxlength="64" autofocus></label>
+        <div class="dialog-foot">
+            <button class="btn" value="cancel" type="button" id="btn-terminal-rename-cancel">Cancel</button>
+            <button class="btn" value="rename">Rename</button>
+        </div>
+    </form>
+</dialog>
+<dialog id="tab-color-dialog" class="dialog compact-dialog" aria-labelledby="tab-color-title">
+    <form method="dialog">
+        <h2 id="tab-color-title">Edit tab color</h2>
+        <label>Tab color <input name="color" type="color" autofocus></label>
+        <div class="dialog-foot">
+            <button id="btn-tab-color-reset" class="btn" type="button">Reset</button>
+            <button id="btn-tab-color-cancel" class="btn" type="button">Cancel</button>
+            <button class="btn" value="apply">Apply</button>
+        </div>
+    </form>
+</dialog>
+<div id="tab-menu" class="menu" role="group" aria-label="Tab actions" hidden>
+    <button id="btn-tab-color" class="opt" type="button">Edit tab color…</button>
+    <button id="btn-tab-rename" class="opt" type="button">Rename…</button>
+    <button id="btn-tab-group" class="opt" type="button">Move to group…</button>
+</div>
+<dialog id="tab-group-dialog" class="dialog compact-dialog" aria-labelledby="tab-group-title">
+    <form method="dialog">
+        <h2 id="tab-group-title">Move to group</h2>
+        <label id="tab-group-choice">Group <select></select></label>
+        <label id="tab-group-name">Group name <input type="text" maxlength="64"></label>
+        <div class="dialog-foot">
+            <button id="btn-ungroup" class="btn" type="button">Ungroup tabs</button>
+            <button id="btn-tab-group-cancel" class="btn" type="button">Cancel</button>
+            <button class="btn" value="apply">Apply</button>
+        </div>
+    </form>
+</dialog>
 </body>
 </html>

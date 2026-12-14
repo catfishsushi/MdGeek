@@ -15,8 +15,9 @@ import (
 
 // App holds the Go side of MdGeek. Its exported methods are callable from the frontend.
 type App struct {
-	ctx     context.Context
-	closing bool
+	ctx       context.Context
+	closing   bool
+	terminals terminalSessions
 }
 
 // Entry is one item in the sidebar file tree.
