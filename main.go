@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 
 	"github.com/wailsapp/wails/v2"
@@ -41,6 +42,7 @@ func main() {
 			},
 		},
 		OnStartup:     app.startup,
+		OnShutdown:    func(_ context.Context) { app.closeTerminals() },
 		OnBeforeClose: app.beforeClose,
 		Bind:          []interface{}{app},
 	})

@@ -1,0 +1,232 @@
+import { Terminal } from '@xterm/xterm';
+import { FitAddon } from '@xterm/addon-fit';
+import '@xterm/xterm/css/xterm.css';
+import * as Go from '../wailsjs/go/main/App';
+import { ClipboardGetText } from '../wailsjs/runtime/runtime';
+import { backend } from './backend';
+
+const defaults = {
+  fontFamily: 'JetBrains Mono Variable, monospace',
+  fontSize: '16',
+  foreground: '#cdd6f4',
+  background: '#1e1e2e',
+  tabFont: 'sans-serif',
+  tabSize: '15',
+  tabWeight: '700',
+  tabStyle: 'normal',
+};
+
+export interface TerminalTab {
+  terminalNumber: number;
+  name: string;
+  assistantActive: boolean;
+  screen: HTMLElement;
+  show(visible: boolean): void;
+  close(): void;
+}
+
+export async function terminalTools(host: HTMLElement, bar: HTMLElement, report: (message: string) => void) {
+  if (!(await Go.TerminalAvailable())) return null;
+
+  const style = { ...defaults };
+  try {
+    const saved = JSON.parse(await backend.getSetting('terminalStyle') || '{}');
+    for (const key of Object.keys(defaults) as (keyof typeof defaults)[]) {
+      if (typeof saved?.[key] === 'string') style[key] = saved[key];
+    }
+  } catch {
+    // An old or damaged setting can be replaced from Styling.
+  }
+
+  const options = () => ({
+    fontFamily: style.fontFamily,
+    fontSize: Number(style.fontSize) || Number(defaults.fontSize),
+    theme: { foreground: style.foreground, background: style.background, cursor: style.foreground },
+  });
+
+  const applyTabs = () => {
+    bar.style.setProperty('--terminal-tab-font', style.tabFont);
+    bar.style.setProperty('--terminal-tab-size', style.tabSize + 'px');
+    bar.style.setProperty('--terminal-tab-weight', style.tabWeight);
+    bar.style.setProperty('--terminal-tab-style', style.tabStyle);
+  };
+  applyTabs();
+  const updates = new Set<() => void>();
+  let next = 0;
+
+  function create(dir: string, onSessionChange: (tab: TerminalTab) => void): TerminalTab {
+    const screen = document.createElement('div');
+    screen.className = 'terminal-screen';
+    screen.style.backgroundColor = style.background;
+    screen.hidden = true;
+    host.append(screen);
+    const terminal = new Terminal({ ...options(), scrollback: 10000 });
+    const fit = new FitAddon();
+    terminal.loadAddon(fit);
+
+    let id: number | undefined;
+    let closed = false;
+    let started = false;
+    let ended = false;
+    let timer = 0;
+    let writes = Promise.resolve();
+    let sizes = Promise.resolve();
+    function setAssistantActive(active: boolean) {
+      if (tab.assistantActive === active) return;
+      tab.assistantActive = active;
+      onSessionChange(tab);
+    }
+    function finish(message: string) {
+      if (closed || ended) return;
+      ended = true;
+      setAssistantActive(false);
+      window.clearTimeout(timer);
+      terminal.write('\r\n' + message + '\r\n');
+      if (id !== undefined) void Go.CloseTerminal(id).catch(report);
+    }
+    async function poll() {
+      if (closed || ended || id === undefined) return;
+      try {
+        const result = await Go.ReadTerminal(id);
+        if (closed || ended) return;
+        setAssistantActive(result.assistantActive);
+        if (result.data) {
+          const bytes = Uint8Array.from(atob(result.data), (char) => char.charCodeAt(0));
+          await new Promise<void>((resolve) => terminal.write(bytes, resolve));
+        }
+        if (closed || ended) return;
+        if (result.exited) finish('Shell exited.');
+        else timer = window.setTimeout(poll, screen.hidden ? 120 : 24);
+      } catch (error) {
+        finish('Could not read terminal output.');
+        report(String(error));
+      }
+    }
+
+    function send(bytes: Uint8Array) {
+      if (id === undefined || ended || closed) return;
+      const session = id;
+      writes = writes.then(async () => {
+        for (let offset = 0; offset < bytes.length && !closed && !ended; offset += 8192) {
+          const data = String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+          await Go.WriteTerminal(session, btoa(data));
+        }
+      }).catch((error) => {
+        if (!closed && !ended) report('Could not send terminal input. ' + error);
+      });
+    }
+
+    terminal.onData((data) => send(new TextEncoder().encode(data)));
+    terminal.onBinary((data) => send(Uint8Array.from(data, (char) => char.charCodeAt(0))));
+    function setSize(cols: number, rows: number) {
+      const session = id;
+      if (session === undefined) return;
+      sizes = sizes.then(async () => {
+        if (!closed && !ended) await Go.ResizeTerminal(session, cols, rows);
+      }).catch((error) => {
+        if (!closed && !ended) report('Could not resize the terminal. ' + error);
+      });
+    }
+    terminal.onResize(({ cols, rows }) => setSize(cols, rows));
+    terminal.attachCustomKeyEventHandler((event) => {
+      if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return true;
+      const key = event.key.toLowerCase();
+      if (key === 'c' && terminal.hasSelection()) {
+        event.preventDefault();
+        if (event.type === 'keydown') {
+          void backend.copyText(terminal.getSelection()).then(() => {
+            if (!closed) terminal.clearSelection();
+          }).catch((error) => report('Could not copy terminal text. ' + error));
+        }
+        return false;
+      }
+      if (key === 'v') {
+        event.preventDefault();
+        if (event.type === 'keydown') {
+          void ClipboardGetText().then((text) => {
+            if (!closed) terminal.paste(text);
+          }).catch((error) => report('Could not paste into the terminal. ' + error));
+        }
+        return false;
+      }
+      return true;
+    });
+
+    const resize = () => {
+      if (screen.clientWidth && screen.clientHeight) fit.fit();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(screen);
+    const update = () => {
+      terminal.options = options();
+      screen.style.backgroundColor = style.background;
+      resize();
+    };
+    updates.add(update);
+
+    async function start() {
+      started = true;
+      try {
+        const session = await Go.StartTerminal(dir, terminal.cols, terminal.rows);
+        if (closed) {
+          await Go.CloseTerminal(session);
+          return;
+        }
+        id = session;
+        setSize(terminal.cols, terminal.rows);
+        void poll();
+      } catch (error) {
+        finish('Could not start the shell.');
+        if (!closed) report(String(error));
+      }
+    }
+
+    const tab: TerminalTab = {
+      terminalNumber: ++next,
+      name: '',
+      assistantActive: false,
+      screen,
+      show(visible) {
+        if (visible === !screen.hidden) return;
+        screen.hidden = !visible;
+        if (!visible) return;
+        if (!started) terminal.open(screen);
+        resize();
+        terminal.focus();
+        if (!started) void start();
+      },
+      close() {
+        closed = true;
+        window.clearTimeout(timer);
+        updates.delete(update);
+        observer.disconnect();
+        terminal.dispose();
+        screen.remove();
+        if (id !== undefined) void Go.CloseTerminal(id).catch(report);
+      },
+    };
+    return tab;
+  }
+
+  const dialog = document.querySelector<HTMLDialogElement>('#terminal-style')!;
+  const form = dialog.querySelector('form')!;
+  let save = Promise.resolve();
+  function saveStyle() {
+    const value = JSON.stringify(style);
+    save = save.then(() => backend.setSetting('terminalStyle', value))
+      .catch((error) => report('Could not save terminal styling. ' + error));
+  }
+  for (const key of Object.keys(defaults) as (keyof typeof defaults)[]) {
+    const input = form.elements.namedItem(key) as HTMLInputElement | HTMLSelectElement;
+    input.value = style[key];
+    input.addEventListener('input', () => {
+      if (!input.value.trim() || !input.checkValidity()) return;
+      style[key] = input.value.trim();
+      applyTabs();
+      updates.forEach((update) => update());
+    });
+    input.addEventListener('change', saveStyle);
+  }
+  dialog.addEventListener('close', saveStyle);
+  return { create, style: () => dialog.showModal() };
+}
