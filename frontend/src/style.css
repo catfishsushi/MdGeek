@@ -3,14 +3,14 @@
    reads only the variables. Adding a theme takes one block here plus one entry in THEMES in main.ts. */
 
 .th-light {
-  --bg: #EEEFF1;           /* window background */
+  --bg: #EDF1FA;           /* window background */
   --side: transparent;     /* sidebar background */
   --panel: #FFFFFF;        /* editor panel */
-  --panelline: #E3E5E8;
-  --ink: #16181D;          /* text */
-  --ink2: #5A5F69;         /* secondary text */
+  --panelline: #D7DFEF;
+  --ink: #20293B;          /* text */
+  --ink2: #53647F;         /* secondary text */
   --ink3: #8B909A;         /* faint text and icons */
-  --line: #E8EAED;         /* dividers */
+  --line: #D7DFEF;         /* dividers */
   --btn: #FFFFFF;
   --btnline: #D8DBE0;
   --btnh: #F4F5F7;         /* button hover */
@@ -18,21 +18,21 @@
   --track: #E2E4E8;        /* two-button toggle background */
   --trackline: transparent;
   --on: #FFFFFF;           /* chosen half of the toggle */
-  --onink: #16181D;
+  --onink: #20293B;
   --onshadow: 0 1px 2px rgba(16, 24, 40, .14), 0 0 0 1px rgba(16, 24, 40, .04);
-  --acc: #2F54EB;          /* accent */
+  --acc: #3659CA;          /* accent */
   --logoink: #FFFFFF;      /* text on the accent colour */
   --accsoft: #EAEEFF;      /* accent tint, for highlights */
   --accink: #1D3AB5;       /* text on the accent tint */
   --hover: rgba(16, 24, 40, .05);
-  --dir: #5A5F69;          /* folder icons */
+  --dir: #53647F;          /* folder icons */
   --code: #F5F6F8;
   --ok: #1F9D57;
   --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 24px rgba(16, 24, 40, .06);
   --dropline: #CBD1DB;
   --dropbg: #FAFBFC;
   --menu: #FFFFFF;
-  --menuline: #E3E5E8;
+  --menuline: #D7DFEF;
   --menushadow: 0 12px 32px rgba(16, 24, 40, .13), 0 2px 6px rgba(16, 24, 40, .06);
   --warn-bg: #FFF8C5;
   --warn-line: #D4A72C;
@@ -496,30 +496,33 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 .ibs { display: flex; gap: 2px; flex: none; }
 .ib { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; border-radius: 7px; border: 0; background: transparent; color: var(--ink2); }
 .ib:hover:not(:disabled) { background: var(--btnh); color: var(--ink); }
-#sidebar:not(.has-items) .ib { opacity: .4; pointer-events: none; }
+#sidebar:not(.has-items) .ib:not(#btn-settings, #btn-add-folder) { opacity: .4; pointer-events: none; }
 
 #tree { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 1px; }
-/* The wrappers around each folder's rows don't affect layout, so every row is spaced the same. */
-#tree div:not(.node, .tree-empty, .side-empty) { display: contents; }
+.tree-root { flex: none; display: flex; flex-direction: column; min-width: 0; }
+.tree-root + .tree-root { border-top: 1px solid var(--line); }
+.tree-root > .node { font-weight: 600; }
+.tree-root.expanded { flex: 1 1 0; min-height: 98px; }
+.tree-root > .children { flex: 1; min-height: 0; overflow: auto; }
 .tree-empty { padding: 8px 6px; color: var(--ink2); font-size: 13px; }
 .side-empty { margin: 4px; padding: 16px 14px; border: 1px dashed var(--btnline); border-radius: 10px; color: var(--ink2); font-size: 13px; line-height: 1.5; }
-
-.node {
-  height: 32px;
-  flex: none;
+.node { display: flex; align-items: center; min-height: 32px; border-radius: 7px; color: var(--ink); font-size: 13.5px; }
+.node:hover { background: var(--hover); }
+#tree .node-action {
   display: flex;
+  flex: 1;
+  min-width: 0;
   align-items: center;
   gap: 8px;
-  padding-right: 8px;
-  border-radius: 7px;
-  color: var(--ink);
-  font-size: 13.5px;
-  cursor: pointer;
+  padding: 0 8px;
+  height: 32px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   white-space: nowrap;
-  user-select: none;
 }
-.node:hover { background: var(--hover); }
-.node:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+.node-action:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
 .node .ic { color: var(--ink3); }
 .node.dir .ic { color: var(--dir); }
 #app .node .chev { width: 14px; height: 14px; color: var(--ink3); transition: transform .12s ease; }
@@ -528,9 +531,20 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 .node.active .ic { color: var(--acc); }
 .node .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .node .ext { margin-left: auto; font: 500 10.5px var(--mono); color: var(--ink2); }
-.node .remove { visibility: hidden; margin-left: auto; border: none; background: none; padding: 0 4px; color: var(--ink2); }
-.node .ext + .remove { margin-left: 4px; }
-.node:hover .remove, .node .remove:focus-visible { visibility: visible; }
+#tree .node.favorite :is(.label, .ic, .ext) { color: #ffda45; }
+:is(.th-light, .th-neutral, .th-fantasy) #tree .node.favorite :is(.label, .ic, .ext) { color: #735700; }
+.tree-root > .node.favorite .remove { display: none; }
+.node .remove {
+  opacity: 0;
+  flex: none;
+  width: 20px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink2);
+  font-size: 17px;
+}
+.node:is(:hover, :focus-within) .remove { opacity: 1; }
 .node .remove:hover { background: var(--btnh); color: var(--ink); }
 #sidebar.drop-over { outline: 2px dashed var(--acc); outline-offset: -2px; }
 
@@ -544,7 +558,7 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 /* ---------- Full screen ---------- */
 
 /* F11: the toolbar and tab row hide; a small button in the top right corner brings them back. */
-#app.full #toolbar, #app.full #content .tabs { display: none; }
+#app.full #toolbar, #app.full #content .tabs:not(:has(.terminal-tab-edit)) { display: none; }
 #app.full #content .dochead { padding-right: 56px; } /* room for the button */
 .exit-full {
   position: fixed;
@@ -672,7 +686,6 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 #content .tabs:empty { display: none; }
 #content #group-tabs { padding-inline-start: 24px; }
 #tab-group-dialog label[hidden], #btn-ungroup[hidden] { display: none; }
-#tab-group-choice select { font: inherit; }
 .tab, .tab-group {
   position: relative;
   height: 34px;
@@ -703,6 +716,17 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 .tab.active { color: var(--ink); background: var(--panel); border-color: var(--line); box-shadow: inset 0 2px 0 var(--acc); }
 .tab.custom-color::after { content: ''; position: absolute; inset: 0 2px auto; height: 3px; border-radius: 3px; background: var(--tab-color); pointer-events: none; }
 .tab.drag-over { outline: 2px dashed var(--acc); outline-offset: -2px; }
+.tab.group-ready { outline-style: solid; }
+.tab.custom-color.group-ready::after {
+  content: 'Group';
+  inset: 2px;
+  height: auto;
+  display: grid;
+  place-items: center;
+  background: var(--panel);
+  color: var(--acc);
+  font-weight: 700;
+}
 .tab .dirty { color: var(--acc); }
 .tab .conflict { color: var(--warn-line); font-weight: 700; }
 .tab .close { width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--ink3); line-height: 1; }
@@ -1579,21 +1603,21 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 @media (max-width: 700px) { .html-css { position: absolute; inset: 0; z-index: 5; border-left: 0; } }
 
 #tab-strip { display: contents; }
-.terminal-enabled #tab-strip {
+.desktop-enabled #tab-strip {
   display: flex;
   background: var(--code);
   box-shadow: inset 0 -1px 0 var(--line);
 }
-#app.full.terminal-enabled #tab-strip { display: none; }
-.terminal-enabled #content #tabs { flex: 1; min-width: 0; }
-#terminal-actions {
+#app.full.desktop-enabled #tab-strip:not(:has(.terminal-tab-edit)) { display: none; }
+.desktop-enabled #content #tabs { flex: 1; min-width: 0; }
+#desktop-actions {
   display: flex;
   margin-left: auto;
   gap: 6px;
   padding: 5px 8px;
 }
-#terminal-actions .btn { height: 30px; }
-#terminal-actions[hidden], #terminal-screens[hidden], .terminal-screen[hidden] {
+#desktop-actions .btn { height: 30px; }
+#desktop-actions[hidden], #desktop-actions .btn[hidden], #terminal-screens[hidden], .terminal-screen[hidden] {
   display: none;
 }
 #terminal-screens {
@@ -1604,7 +1628,7 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 }
 .terminal-screen { position: absolute; inset: 0; overflow: hidden; }
 .terminal-screen .xterm { height: 100%; padding: 8px; }
-.terminal-tab .terminal-tab-name {
+.terminal-tab :is(.terminal-tab-name, .terminal-tab-edit) {
   appearance: none;
   padding: 0;
   border: 0;
@@ -1620,6 +1644,16 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.terminal-tab .terminal-tab-edit {
+  field-sizing: content;
+  min-width: 6ch;
+  background: var(--panel);
+  color: var(--ink);
+  outline: 2px solid var(--acc);
+  outline-offset: 1px;
+  cursor: text;
+  user-select: text;
+}
 .compact-dialog:not([open]) { display: none; }
 .compact-dialog {
   width: max-content;
@@ -1632,11 +1666,58 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 }
 .compact-dialog::backdrop { background: #0008; }
 .compact-dialog h2 { margin: 0 0 16px; font-size: 1.15rem; }
+#settings { width: 420px; }
+#settings p { margin: 6px 0 12px; color: var(--ink2); }
+#default-folder { display: block; padding: 10px; margin-bottom: 10px; border: 1px solid var(--btnline); border-radius: 6px; overflow-wrap: anywhere; user-select: text; }
+#settings-error:empty { display: none; }
+#settings .dialog-foot { padding: 14px 0 0; flex-wrap: wrap; }
 .terminal-fields { display: grid; gap: 10px; }
 .compact-dialog label { display: grid; grid-template-columns: minmax(8em, 1fr) minmax(5em, 1fr); gap: 12px; align-items: center; }
 .compact-dialog :is(input, select) { width: 100%; min-width: 0; }
 .compact-dialog .dialog-foot { margin-top: 16px; }
-#tab-menu { position: fixed; right: auto; z-index: 45; width: max-content; }
-#tab-menu .opt { background: transparent; border: 0; }
-#tab-menu .opt:is(:hover, :focus-visible) { background: var(--hover); }
-#tab-menu .opt[hidden] { display: none; }
+
+#tab-group-dialog {
+  width: 400px;
+  height: fit-content;
+  margin: auto;
+  padding: 22px;
+  box-shadow: 0 16px 48px #0004;
+}
+#tab-group-dialog form { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+#tab-group-dialog h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 18px; }
+#tab-group-dialog h2 svg {
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  border-radius: 9px;
+  background: var(--accsoft);
+  fill: none;
+  stroke: var(--acc);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+#tab-group-dialog label {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink2);
+}
+#tab-group-dialog :is(input, select) {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 14px var(--ui);
+}
+#tab-group-dialog :is(input, select):focus { outline: 2px solid var(--acc); outline-offset: 2px; }
+#tab-group-dialog .dialog-foot { margin: 2px 0 0; padding: 16px 0 0; flex-wrap: wrap; }
+#btn-ungroup { margin-right: auto; }
+#btn-tab-group-apply:hover { background: var(--acc); color: var(--logoink); filter: brightness(1.08); }
+
+.context-menu { position: fixed; right: auto; z-index: 45; width: max-content; }
+.context-menu .opt { background: transparent; border: 0; }
+.context-menu .opt:is(:hover, :focus-visible) { background: var(--hover); }
+.context-menu .opt[hidden] { display: none; }

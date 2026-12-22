@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>MdGeek · Design previews</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;font:13px system-ui,sans-serif;--paper:#fff;--chrome:#f4f6fa;--ink:#20293b;--muted:#58667b;--line:#dae0e9;--accent:#3659ca;--on:white;--side:278px;--row:31px;--tint:10%;background:var(--chrome);color:var(--ink)}
+body.cards{--chrome:#f3f2ec;--paper:#fffefa;--accent:#206858;--ink:#212e29;--muted:#606963;--line:#dedfd7;--side:294px}
+body.rails{--accent:#00777c;--row:27px;--side:250px}
+body.dark{color-scheme:dark;--chrome:#171b23;--paper:#20252f;--ink:#edf1fa;--muted:#acb7c9;--line:#343e4f;--accent:#a3baff;--on:#141925}
+.dark.cards{--chrome:#19211f;--paper:#232b29;--line:#3b4643;--accent:#90dcc1}
+.dark.rails{--chrome:#10151b;--paper:#181e26;--accent:#61d7d1}
+button,input,select{font:inherit;color:inherit}
+button,select{border:0;background:transparent;cursor:pointer;padding:0 9px;height:30px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;border-radius:6px}
+button:hover,select:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+header,nav,footer,.bar,.path,.group,.tab,.label{display:flex;align-items:center;gap:6px}
+header{height:54px;background:var(--paper);border-bottom:1px solid var(--line);padding:0 14px}
+.brand{font-size:19px;letter-spacing:-1px;font-weight:750;margin-right:10px}
+.brand span{color:var(--accent)}
+.spacer{flex:1}
+.group{gap:2px;background:var(--chrome);padding:3px;border-radius:8px}
+.group button{height:27px;padding:0 12px;color:var(--muted);font-weight:550}
+.group [aria-pressed=true]{background:var(--paper);color:var(--accent);box-shadow:0 1px 4px #10182820}
+main{flex:1;display:flex;min-height:0}
+aside,section{display:flex;flex-direction:column;min-width:0}
+aside{width:var(--side);border-right:1px solid var(--line)}
+section{flex:1;background:var(--paper)}
+.bar,nav{height:44px;flex:none;padding:0 10px;background:var(--chrome);border-bottom:1px solid var(--line)}
+.bar b{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;padding-left:7px;color:var(--muted)}
+#tree{display:flex;flex-direction:column;overflow:auto;flex:1}
+.root{--tone:#4777cb;--wash:var(--tone);background:color-mix(in srgb,var(--wash) var(--tint),var(--paper));display:flex;flex-direction:column;flex:none;padding:3px 7px}
+.root:nth-child(2){--tone:#bf7039}
+.root:nth-child(3){--tone:#8e62d1}
+.bands .root:nth-child(2){--wash:#a5acb8}
+.bands .root:nth-child(3){--wash:#4777cb}
+.root.expanded{flex:1 0 112px;padding-bottom:7px}
+.root+.root{border-top:1px solid var(--line)}
+.files{overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.root button{width:100%;justify-content:start;gap:8px;height:var(--row);flex:none}
+.root .heading{height:36px;font-weight:670;font-size:14px}
+.heading svg:nth-child(2){color:var(--accent);fill:color-mix(in srgb,currentColor 16%,transparent);width:18px;height:18px}
+.heading small{font-weight:500;color:var(--muted);margin-left:auto;font-size:11px}
+.root button[aria-expanded] svg:first-child{width:13px}
+[aria-expanded=true] svg:first-child{transform:rotate(90deg)}
+.files svg{color:var(--muted)}
+.files .file{padding-left:30px}
+.nested{margin-left:16px;border-left:1px solid color-mix(in srgb,var(--muted) 24%,transparent)}
+.file[aria-current=true]{background:var(--accent);color:var(--on);font-weight:600}
+.file[aria-current=true] svg{color:inherit}
+.cards #tree{padding:10px;gap:9px}
+.cards .root{border:1px solid color-mix(in srgb,var(--tone) 27%,var(--paper));border-radius:11px}
+.cards .root:first-child{--tone:#298774}
+.cards .heading svg:nth-child(2),.rails .heading svg:nth-child(2){color:color-mix(in srgb,var(--tone) 75%,var(--ink))}
+.cards h1,.cards h2{font-family:Georgia,serif}
+.cards h1{font-size:2.4em}
+.cards section{margin:8px 10px 8px 0;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.cards aside,.cards .bar{border:0}
+.cards nav{padding:0 6px;background:var(--paper)}
+.cards .tab{border:0;border-radius:7px;height:32px}
+.cards .active{background:var(--chrome);color:var(--accent)}
+.rails .root{border-left:3px solid var(--tone)}
+.rails .active{box-shadow:inset 0 2px var(--tone,var(--accent))}
+.rails header,.rails nav,.rails .bar{height:39px}
+.rails .root .heading{height:31px}
+.rails article{max-width:980px;padding-top:26px}
+body.plain #tree{padding:0;gap:0}
+body.plain .root{background:none;border:0;border-radius:0}
+body.plain .root+.root{border-top:1px solid var(--line)}
+body.plain .heading svg:nth-child(2){color:var(--muted)}
+nav{padding:0;gap:0}
+#tabs{display:flex;overflow:auto;height:100%;scrollbar-width:none}
+.tab{height:100%;gap:0;border-right:1px solid var(--line);color:var(--muted);padding:0 5px}
+.tab button{height:100%}
+.tab button:last-child{padding:0 5px}
+.tab button:last-child svg{width:13px}
+.active{background:var(--paper);color:var(--ink);font-weight:600;box-shadow:inset 0 2px var(--accent)}
+.active svg{color:var(--accent)}
+.path{padding:0 20px;height:39px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.path svg{width:12px}
+.path b{color:var(--ink);font-weight:550}
+#view{flex:1;overflow:auto}
+article{max-width:850px;margin:auto;padding:36px 6% 70px;font-size:16px;line-height:1.65}
+h1,h2{line-height:1.2;letter-spacing:-.035em}
+h1{font-size:2.15em;margin:0 0 14px}
+h2{font-size:1.32em;margin:1.4em 0 .65em}
+p{margin:0 0 1em}
+blockquote{margin:20px 0;padding:12px 17px;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--paper));border-radius:0 6px 6px 0;font-size:.94em}
+label{display:flex;align-items:center;gap:9px;cursor:pointer}
+article label{line-height:2}
+input{accent-color:var(--accent);margin:0}
+input[type=checkbox]{width:16px;height:16px}
+input:checked+span{text-decoration:line-through;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.9em;text-align:left}
+th,td{padding:8px 13px;border:1px solid var(--line)}
+th,pre{background:var(--chrome)}
+pre{margin:0;padding:24px;line-height:1.7;white-space:pre-wrap;min-height:100%}
+pre.terminal{background:#111720;color:#d8e3f3}
+.terminal b{color:#7addbf}
+footer{padding:7px 15px;gap:16px;border-top:1px solid var(--line);background:var(--paper);font-size:12px;color:var(--muted)}
+footer strong{text-transform:uppercase;letter-spacing:1.3px;font-size:10px}
+footer input{width:116px}
+output{min-width:30px}
+[hidden]{display:none!important}
+@media(max-width:1050px){.optional{display:none}footer{gap:8px}}
+@media print{header,aside,nav,footer,.path{display:none}body,main,section,#view{display:block;height:auto;overflow:visible}}
+/* Keep toolbar artwork behind the controls and out of the document. */
+header{
+ position:relative;isolation:isolate;flex:none;height:64px;gap:10px;padding:0 18px;
+ --highlight:#99edff;--pressed:#273e98;
+ color:#fff;background:linear-gradient(112deg,#162c64,#284fb4 31%,#5343b5 63%,#34276c);
+ border:0;box-shadow:inset 0 -1px #17203d38
+}
+header .art{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;stroke:none;fill:none}
+header .art > g{display:none}
+.bands #waves,.cards #hills,.rails #wires{display:block}
+.cards header{--highlight:#ffe0a6;--pressed:#174d42;background:linear-gradient(100deg,#123d39,#34756e 32%,#285b55 52%,#507e73 70%,#183f3d)}
+.rails header{height:54px;--highlight:#70f6da;--pressed:#063536;background:linear-gradient(115deg,#111a2f,#134354 39%,#102941 56%,#143542 72%,#121829);border-bottom:1px solid #469a996e}
+.brand{display:flex;align-items:center;font-size:21px;gap:9px;letter-spacing:-1.1px;margin-right:4px}
+.brand span{color:var(--highlight)}
+.brand svg{width:33px;height:36px;stroke:none}
+header button{height:33px;font-weight:550}
+header button:hover{background:#ffffff24}
+header :focus-visible{outline-color:var(--highlight)}
+header .group,header #new,header #theme{
+ background:#0c133747;border:1px solid #ffffff38;box-shadow:0 1px 3px #0001;border-radius:9px
+}
+header #new{background:#0a18365e;padding:0 12px}
+header #theme{width:34px}
+header #new:hover,header #theme:hover{background:#0a18368f}
+header .group button{height:29px;color:#f3f7ff}
+header .group [aria-pressed=true]{color:var(--pressed);background:white;box-shadow:0 2px 5px #07163c44}
+header #modes{position:absolute;left:50%;transform:translateX(-50%);background:#080d2f61}
+#modes button{padding:0 17px}
+.tools{display:flex;align-items:center;gap:0}
+.tools button{padding:0 8px}
+#zoom{font-variant-numeric:tabular-nums;font-size:12px}
+#sidebar{border-left:1px solid #ffffff40;border-radius:0;padding-left:15px}
+.cards header .group,.cards header button,.cards header #new,.cards header #theme{border-radius:22px}
+.rails header .group,.rails header button,.rails header #new,.rails header #theme{border-radius:4px}
+.rails header .group [aria-pressed=true]{background:var(--highlight)}
+.rails .brand{font-family:monospace}
+.bands nav,.bands .bar{background:color-mix(in srgb,var(--accent) 7%,var(--paper))}
+.bands .file[aria-current=true]{background:linear-gradient(110deg,var(--accent),color-mix(in srgb,var(--accent) 74%,#8954db))}
+.bands .active{box-shadow:none;color:var(--accent);border-radius:8px 8px 0 0;margin-top:5px;height:calc(100% - 5px)}
+.bands #tabs{padding-left:6px}
+.rails nav,.rails .bar{background:color-mix(in srgb,var(--accent) 5%,var(--chrome))}
+nav>button svg,.bar b,.path>svg{color:var(--accent)}
+.heading small{background:color-mix(in srgb,var(--muted) 10%,transparent);padding:2px 7px;border-radius:10px}
+.cards .bar b{letter-spacing:1.9px}
+.cards .active{background:color-mix(in srgb,var(--accent) 10%,var(--paper))}
+@media(max-width:980px){header{gap:5px;padding:0 10px}.brand{font-size:18px}#modes button{padding:0 11px}}
+/* Blue Cards keeps the same workspace under each header. */
+body.blue{
+ --chrome:#edf1fa;--paper:#fff;--ink:#20293b;--muted:#53647f;--line:#d7dfef;--accent:#3659ca
+}
+body.blue.dark{--chrome:#111a2b;--paper:#1c263a;--ink:#eef4ff;--muted:#acbdd9;--line:#354460;--accent:#aac4ff}
+.blue .root:first-child{--tone:#376bea}
+.blue .root:nth-child(2){--tone:#1688ae}
+.blue .root:nth-child(3){--tone:#7055ce}
+.blue .file[aria-current=true]{background:linear-gradient(108deg,var(--accent),color-mix(in srgb,var(--accent) 75%,#7759ce))}
+.blue .heading svg:nth-child(2){fill:color-mix(in srgb,currentColor 16%,transparent)}
+.blue .active{box-shadow:none}
+.blue section{box-shadow:0 2px 7px #14346708}
+.blue header{--highlight:#a1edff;--pressed:#1b3982;background:linear-gradient(112deg,#162c64,#284fb4 31%,#5343b5 63%,#34276c)}
+.blue header :is(.group,button,#new,#theme){border-radius:7px}
+.blue[data-header=waves] #waves,.blue[data-header=cinnamon] #contours,.blue[data-header=plasma] #facets,.blue[data-header=gnome] #night{display:block}
+.blue #hills{display:none}
+#caption{display:none}
+[data-header=cinnamon] header{
+ height:50px;gap:5px;padding:0 12px;background:linear-gradient(105deg,#14234b 8%,#234ba0 32%,#203b7e 47%,#49439f 70%,#17274f);
+ box-shadow:inset 0 1px #ffffff24,inset 0 -1px #09183488
+}
+[data-header=cinnamon] .brand{font-size:18px;gap:6px;margin-right:9px}
+[data-header=cinnamon] .brand svg{width:26px}
+[data-header=cinnamon] header :is(.group,button,#new,#theme){border-radius:4px}
+[data-header=cinnamon] header :is(.group,#new,#theme,#modes){background:linear-gradient(#ffffff12,#030d242b);border-color:#b8cdf344;padding:0;gap:0}
+[data-header=cinnamon] header #new{padding:0 11px}
+[data-header=cinnamon] header .group button{height:31px;border-radius:3px}
+[data-header=cinnamon] header .group [aria-pressed=true]{background:#accfff33;color:white;box-shadow:inset 0 -3px #84dbff}
+[data-header=cinnamon] header :is(#new,#theme):hover{background:#ffffff25}
+[data-header=cinnamon] .tools button+button{border-left:1px solid #ffffff26}
+[data-header=gnome] header{height:58px;background:linear-gradient(100deg,#19325d,#244e97 30%,#293f85 55%,#403780 80%,#202956)}
+[data-header=gnome] #caption{display:grid;text-align:center;position:absolute;left:50%;transform:translateX(-50%);gap:1px}
+#caption small{font-size:11px;color:#d3e3ff}
+[data-header=gnome] header #modes{position:static;transform:none;background:#0b1a493d}
+[data-header=gnome] header .spacer:first-of-type{display:none}
+[data-header=gnome] #new+.spacer{display:none}
+[data-header=gnome] .brand div{display:none}
+[data-header=gnome] #sidebar{border:none;padding:0 9px}
+[data-header=gnome] header :is(.group,#new,#theme,#sidebar){border-radius:10px;border:0;background-color:#ffffff1c;box-shadow:none}
+[data-header=gnome] header :is(#new,#theme,#sidebar):hover{background-color:#ffffff38}
+[data-header=gnome] #modes button{padding:0 9px}
+[data-header=plasma] header{height:54px;padding:0 13px;background:linear-gradient(107deg,#0d306c,#165bae 35%,#293e9f 58%,#5739a1 82%,#292561)}
+[data-header=plasma] header :is(.group,button,#new,#theme){border-radius:3px}
+[data-header=plasma] header #modes{background:#101e48a8;border:0;padding:0}
+[data-header=plasma] #modes button{height:33px}
+[data-header=plasma] #modes [aria-pressed=true]{background:#287ed8;color:white;box-shadow:inset 0 0 0 1px #78d7ff}
+[data-header=plasma] .brand{font-weight:550;letter-spacing:-.5px}
+[data-header=plasma] .brand span{font-weight:800}
+#layout{background:var(--chrome);color:var(--ink);border:1px solid var(--line);font-weight:600}
+footer{gap:12px}
+#headers button{padding:0 10px}
+@media(max-width:1100px){
+ footer{gap:8px}
+ #headers button{padding:0 6px}
+ footer input[type=range]{width:72px}
+ footer strong{display:none}
+}
+@media(max-width:1040px){
+ [data-header=gnome] #modes button{font-size:0;gap:0}
+ [data-header=gnome] .brand{display:none}
+}
+</style>
+<body class="bands">
+<header>
+<svg class="art" viewBox="0 0 1200 64" preserveAspectRatio="none" aria-hidden="true">
+ <defs>
+  <linearGradient id="ribbon"><stop stop-color="#42deff" stop-opacity=".16"/><stop offset=".5" stop-color="#9f9aff" stop-opacity=".46"/><stop offset="1" stop-color="#e790ff" stop-opacity=".14"/></linearGradient>
+  <radialGradient id="light"><stop stop-color="#ffdb97" stop-opacity=".72"/><stop offset="1" stop-color="#ffdb97" stop-opacity="0"/></radialGradient>
+  <pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M18 0H0V18" stroke="#81f8ff" stroke-opacity=".11" stroke-width="1"/><circle r="1.6" fill="#99fff4" opacity=".32"/></pattern>
+  <path id="pine" d="M0 0l-5 10h2l-5 8h3l-6 10H11l-6-10h3l-5-8h2Z"/>
+ </defs>
+ <g id="contours" stroke="#91e5ff" stroke-width="1" opacity=".37">
+  <g id="rings"></g>
+  <use href="#rings" transform="translate(1200 66) rotate(180)" stroke="#cabaff"/>
+ </g>
+ <g id="night">
+  <g id="stars" fill="#d7f0ff"></g>
+  <path fill="#75aaf0" opacity=".42" d="M0 64L205 46 297 28 328 37 407 17 472 51 608 61 757 40 784 28 836 39 951 16 1020 51 1200 41V64Z"/>
+  <path fill="#15285b" opacity=".66" d="M0 47L256 54 369 32 432 55 521 41 660 60 764 53 877 24 970 55 1080 37 1200 50V65H0Z"/>
+ </g>
+ <g id="facets">
+  <path fill="#53c9ff" opacity=".48" d="M170 64L348 25 457 0 393 64Z"/>
+  <path fill="#086bd5" d="M274 0L348 25 250 47Z"/>
+  <path fill="#0a3f94" d="M348 25L394 64 233 64Z"/>
+  <path fill="#74dfff" opacity=".52" d="M348 25L409 15 393 64Z"/>
+  <path fill="#2959cb" d="M348 25L405 0 505 0Z"/>
+  <path fill="#132886" opacity=".63" d="M409 15L564 64H393Z"/>
+  <path fill="#9075ff" opacity=".57" d="M648 64L804 0H914L826 64Z"/>
+  <path fill="#252d90" d="M741 0L802 42 925 0Z"/>
+  <path fill="#af92ff" opacity=".56" d="M802 42L899 9 863 64H768Z"/>
+  <path fill="#4933ad" d="M863 64L925 0 1012 64Z"/>
+  <path fill="#262876" opacity=".68" d="M925 0L1200 59V64H1012Z"/>
+ </g>
+ <g id="waves">
+  <path fill="url(#ribbon)" d="M0 57C190 -56 294 144 471 30S684 95 840 22S1030 69 1200 10V64H0Z"/>
+  <path fill="#0e165e" opacity=".22" d="M0 27Q170 84 374 49T750 44T1200 32V64H0Z"/>
+  <g id="curves" stroke="#d6eeff" stroke-width=".8" opacity=".33"></g>
+ </g>
+ <g id="hills">
+  <ellipse cx="387" cy="34" rx="164" ry="73" fill="url(#light)"/>
+  <circle cx="388" cy="29" r="17" fill="#ffe2a9"/>
+  <path fill="#729787" d="M200 63L333 20 380 43 431 15 497 44 700 47 791 16 829 31 877 13 970 56V64Z"/>
+  <path fill="#39736b" d="M0 52L284 39 334 28 405 54 469 24 529 48 668 39 752 51 827 24 896 48 1001 23 1200 56V64H0Z"/>
+  <path fill="#21544e" d="M0 37L230 57 300 34 371 61 493 40 611 56 717 21 831 56 927 30 1090 60 1200 41V64H0Z"/>
+  <g id="forest" fill="#103e3c"></g>
+  <path d="M0 47Q125 73 286 49Q470 82 683 52T932 47T1200 52V65H0Z" fill="#103e3c"/>
+ </g>
+ <g id="wires">
+  <rect width="1200" height="64" fill="url(#grid)"/>
+  <g id="tracks" stroke="#6bf1e0" stroke-width="1.25" opacity=".63">
+   <path d="M200 65H319L356 28H413L447 -6M280 -2L301 19H354L379 -6M356 68L386 38H464L502 0M405 70L425 50H470L486 34H542"/>
+   <g fill="#75fff1"><circle cx="413" cy="28" r="3"/><circle cx="386" cy="38" r="2.5"/><circle cx="486" cy="34" r="2"/><circle cx="301" cy="19" r="2.5"/></g>
+  </g>
+  <use href="#tracks" transform="translate(1200 64) scale(-1 -1)"/>
+ </g>
+</svg>
+<div class="brand">
+ <svg viewBox="0 0 36 36" aria-hidden="true">
+  <path fill="currentColor" opacity=".47" d="M1 23L18 14 35 23 18 33Z"/>
+  <path fill="var(--highlight)" d="M1 17L18 8 35 17 18 27Z"/>
+  <path fill="white" d="M1 11L18 2 35 11 18 21Z"/>
+  <path fill="none" stroke="var(--pressed)" stroke-width="2.2" d="M11 12l6-4v5l7-4"/>
+ </svg>
+ <div><span>.md</span>Geek</div>
+</div>
+
+<button id="sidebar" title="Toggle Explorer" aria-label="Toggle Explorer" data-icon="side"></button>
+<button id="new" data-icon="plus">New note</button>
+<div class="spacer"></div>
+<div id="caption"><b></b><small></small></div>
+<div class="group" id="modes"><button data-icon="eye">Visual</button><button data-icon="code">Source</button></div>
+<div class="spacer"></div>
+<div class="group tools"><button id="minus" aria-label="Decrease text size">A−</button><button id="zoom" title="Reset text size">100%</button><button id="plus" aria-label="Increase text size">A+</button></div>
+<button id="theme" title="Toggle light and dark" aria-label="Toggle light and dark"></button>
+</header>
+<main>
+<aside>
+<div class="bar"><b>Explorer</b><div class="spacer"></div><button id="fold" title="Collapse all roots" aria-label="Collapse all roots" data-icon="fold"></button></div>
+<div id="tree"></div>
+</aside>
+<section>
+<nav><div id="tabs"></div><div class="spacer"></div>
+<button id="sql" data-icon="db">New SQL</button><button id="term" data-icon="terminal">New Terminal</button></nav>
+<div class="path"></div><div id="view"></div>
+</section>
+</main>
+<footer>
+<select id="layout" aria-label="Workspace design">
+ <option value="blue">Blue Cards</option>
+ <option value="bands">Bands</option>
+ <option value="cards">Cards</option>
+ <option value="rails">Rails</option>
+</select>
+<div class="group" id="headers" role="group" aria-label="Header style">
+ <button>Cinnamon</button><button>GNOME</button><button>Plasma</button><button>Waves</button>
+</div>
+<div class="spacer"></div>
+<label><input id="artwork" type="checkbox" checked>Header art</label>
+<label>Root tint <input type="range" min="0" max="32" id="strength" value="10"><output>10%</output></label>
+<label><input type="checkbox" id="plain">Divider only</label>
+</footer>
+<script>
+const $=s=>document.querySelector(s)
+$('#artwork').onchange=()=>$('.art').style.display=$('#artwork').checked?'':'none'
+for(let i=0;i<17;i++){
+ const y=i*4
+ $('#curves').insertAdjacentHTML('beforeend',`<path d="M-10 ${y} C190 ${y-100} 257 ${131-y/2} 435 ${42-y} S650 ${y+65} 824 ${56-y} S1031 ${y+67} 1220 ${y-42}"/>`)
+}
+for(let x=0;x<1200;x+=7){
+ const height=7+Math.abs(Math.sin(x*57))*13+13*Math.pow(Math.cos(x/49),8)
+ $('#forest').insertAdjacentHTML('beforeend',`<use href="#pine" transform="translate(${x} ${65-height}) scale(${height/28})"/>`)
+}
+const paths={
+ side:'M3 4h18v16H3z M9 4v16',plus:'M12 5v14M5 12h14',eye:'M2 12Q12 -3 22 12Q12 27 2 12M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+ code:'M8 6l-6 6 6 6m8-12 6 6-6 6',moon:'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11',
+ sun:'M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+ db:'M4 6a8 3 0 1 0 16 0a8 3 0 1 0 -16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0',
+ terminal:'M4 6l6 6-6 6m9 0h7',fold:'M6 3l6 6 6-6M6 21l6-6 6 6',arrow:'M9 5l7 7-7 7',
+ folder:'M2 6Q2 4 4 4h6l2 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z',
+ note:'M5 3h9l5 5v13H5z M13 3v6h6M9 13h6m-6 4h4',close:'M6 6l12 12M18 6L6 18'
+}
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
+document.querySelectorAll('[data-icon]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.icon)))
+const roots=[
+ ['MdGeek',['Design','Color palette','Tab behavior'],'Release plan','Keyboard shortcuts','README','Changelog','Getting started'],
+ ['Field notes',['Interviews','First impressions','Editor feedback'],'Weekly review','Reading list','Ideas','Meeting notes'],
+ ['Reference',['Linux','Shell commands','System services'],'Markdown guide','SQL recipes','Git workflow','Typography']
+]
+const files=[],groups=[]
+function add(container,name,root,folder=''){
+ if(Array.isArray(name)){
+  const [title,...children]=name
+  const nested=document.createElement('div')
+  nested.className='nested'
+  nested.hidden=true
+  disclosure(container,title,nested)
+  container.append(nested)
+  children.forEach(child=>add(nested,child,root,title))
+  return
+ }
+ const file={name:name+'.md',root,folder,kind:'note',body:'# '+name+'\n\nNotes for '+root+'.',checks:[]}
+ const button=document.createElement('button')
+ button.className='file'
+ button.innerHTML=icon('note')+file.name
+ button.onclick=()=>show(file)
+ file.button=button
+ files.push(file)
+ container.append(button)
+}
+function disclosure(parent,title,area,count){
+ const b=document.createElement('button')
+ b.innerHTML=icon('arrow')+icon('folder')+title
+ if(count){
+  b.className='heading'
+  b.innerHTML+='<small>'+count+'</small>'
+  groups.push(b)
+ }
+ b.setOpen=open=>{
+  area.hidden=!open
+  b.setAttribute('aria-expanded',open)
+  if(count)parent.classList.toggle('expanded',open)
+ }
+ b.onclick=()=>b.setOpen(area.hidden)
+ b.setOpen(!!count)
+ parent.append(b)
+}
+roots.forEach(([root,...items])=>{
+ const block=document.createElement('div'),list=document.createElement('div')
+ block.className='root'
+ list.className='files'
+ disclosure(block,root,list,items.length)
+ items.forEach(item=>add(list,item,root))
+ block.append(list)
+ $('#tree').append(block)
+})
+$('#fold').onclick=()=>{
+ const expand=groups.every(b=>b.getAttribute('aria-expanded')==='false')
+ groups.forEach(b=>b.setOpen(expand))
+ $('#fold').ariaLabel=$('#fold').title=(expand?'Collapse':'Expand')+' all roots'
+}
+$('#sidebar').onclick=()=>$('aside').hidden=!$('aside').hidden
+const release=files.find(f=>f.name==='Release plan.md')
+release.body=`# Release plan
+The next desktop release focuses on navigating large workspaces. Keep related notes, queries and terminal sessions together while moving between projects.
+
+> Review goal — Can you tell which project a file belongs to when two folders contain a README?
+
+## Before the release
+- [x] Restore open folders and favorites on startup
+- [x] Keep each folder’s scroll position when switching tabs
+- [ ] Check selection contrast in light and dark themes
+- [ ] Test keyboard shortcuts with a terminal open
+
+## Keyboard shortcuts
+| Action | Shortcut |
+| --- | --- |
+| Add a folder | Ctrl + Shift + O |
+| Switch editor view | Ctrl + E |
+| Find in document | Ctrl + F |
+| Full screen | F11 |`
+const guide=files.find(f=>f.name==='Markdown guide.md')
+guide.body=`# Markdown guide
+Use headings to divide longer documents into sections. Switch to Source to see the Markdown behind this page.
+
+## Task lists
+- [x] Write a first draft
+- [ ] Review the examples
+
+## Block quotes
+> A short quotation can stand on its own line.`
+const terminal=n=>({kind:'terminal',name:'Terminal '+n,root:'MdGeek'})
+const tabs=[release,guide,terminal(1)]
+let current,source=false,scale=100,termCount=1,sqlCount=0,noteCount=0
+function choose(selector,i){
+ Array.from($(selector).children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j))
+}
+function renderNote(f){
+ const article=document.createElement('article')
+ let table,index=0
+ for(const line of f.body.split('\n')){
+  if(!line||line.startsWith('| ---'))continue
+  if(line.startsWith('|')){
+   const cell=table?'td':'th'
+   if(!table){table=document.createElement('table');article.append(table)}
+   const row=table.insertRow()
+   for(const value of line.slice(1,-1).split('|')){
+    const item=document.createElement(cell)
+    item.textContent=value.trim()
+    row.append(item)
+   }
+   continue
+  }
+  if(line.startsWith('- [')){
+   const label=document.createElement('label'),box=document.createElement('input'),span=document.createElement('span')
+   const i=index++
+   box.type='checkbox'
+   box.checked=f.checks[i]??(line[3]==='x')
+   box.onchange=()=>f.checks[i]=box.checked
+   span.textContent=line.slice(6)
+   label.append(box,span)
+   article.append(label)
+   continue
+  }
+  const el=document.createElement(line.startsWith('# ')?'h1':line.startsWith('## ')?'h2':line.startsWith('> ')?'blockquote':'p')
+  el.textContent=line.replace(/^(##?|>) /,'')
+  article.append(el)
+ }
+ $('#view').append(article)
+}
+function show(f){
+ current=f
+ $('#caption b').textContent=f.name
+ $('#caption small').textContent='MdGeek  ·  ~/'+[f.root,f.folder].filter(Boolean).join('/')
+ if(!tabs.includes(f))tabs.push(f)
+ files.forEach(item=>item.button.setAttribute('aria-current',item===f))
+ $('#tabs').replaceChildren()
+ tabs.forEach((item,i)=>{
+  const tab=document.createElement('div')
+  tab.className='tab'+(f===item?' active':'')
+  tab.style.setProperty('--tone',['#6495f7','#de904f','#ac86f4'][roots.findIndex(r=>r[0]===item.root)]||'var(--accent)')
+  tab.innerHTML='<button>'+icon(item.kind)+item.name+'</button><button aria-label="Close '+item.name+'">'+icon('close')+'</button>'
+  tab.firstChild.onclick=()=>show(item)
+  tab.lastChild.onclick=()=>{
+   tabs.splice(i,1)
+   show(item===current?tabs[Math.max(0,i-1)]||release:current)
+  }
+  $('#tabs').append(tab)
+ })
+ $('.active').scrollIntoView({block:'nearest',inline:'nearest'})
+ const note=f.kind==='note'
+ $('#modes').hidden=!note
+ choose('#modes',Number(source))
+ $('.path').innerHTML=[f.root,f.folder,'<b>'+f.name+'</b>'].filter(Boolean).join(icon('arrow'))+'<div class="spacer"></div>'+(note?'Markdown':f.kind==='db'?'SQL · sample query':'Bash · sample session')
+ $('#view').replaceChildren()
+ $('#view').scrollTop=0
+ if(note&&!source){renderNote(f);zoom();return}
+ const pre=document.createElement('pre')
+ if(f.kind==='terminal'){
+  pre.className='terminal'
+  pre.innerHTML='<b>ted@mint</b> ~/dev/MdGeek $ git status -sb\n## main\n M frontend/src/style.css\n\n<b>ted@mint</b> ~/dev/MdGeek $ ▍'
+ }else if(f.kind==='db')pre.textContent='SELECT title, updated_at\nFROM notes\nORDER BY updated_at DESC\nLIMIT 10;'
+ else{
+  let i=0
+  pre.textContent=f.body.replace(/^- \[([ x])\]/gm,(_,x)=> (f.checks[i++]??(x==='x'))?'- [x]':'- [ ]')
+ }
+ $('#view').append(pre)
+ zoom()
+}
+function zoom(){
+ $('#zoom').textContent=scale+'%'
+ $('#view').firstChild.style.fontSize=(scale*($('article')?0.16:0.145))+'px'
+}
+$('#minus').onclick=()=>{scale=Math.max(70,scale-10);zoom()}
+$('#plus').onclick=()=>{scale=Math.min(180,scale+10);zoom()}
+$('#zoom').onclick=()=>{scale=100;zoom()}
+$('#term').onclick=()=>show(terminal(++termCount))
+$('#sql').onclick=()=>show({kind:'db',name:'Query '+(++sqlCount),root:'SQLite'})
+$('#new').onclick=()=>show({kind:'note',name:'Untitled '+(++noteCount)+'.md',root:'Drafts',body:'# Untitled '+noteCount,checks:[]})
+Array.from($('#modes').children).forEach((b,i)=>b.onclick=()=>{source=!!i;show(current)})
+function theme(dark){
+ document.body.classList.toggle('dark',dark)
+ $('#theme').innerHTML=icon(dark?'sun':'moon')
+}
+$('#theme').onclick=()=>theme(!document.body.classList.contains('dark'))
+function tint(){
+ const value=$('#strength').value+'%'
+ document.body.style.setProperty('--tint',value)
+ $('output').textContent=value
+}
+$('#strength').oninput=tint
+$('#plain').onchange=()=>{
+ document.body.classList.toggle('plain',$('#plain').checked)
+ $('#strength').disabled=$('#plain').checked
+}
+// Contour lines and stars use a fixed pattern so switching styles never moves them.
+for(let i=0;i<15;i++){
+ const size=.28+i*.095
+ $('#rings').insertAdjacentHTML('beforeend',`<path transform="translate(374 17) scale(${size})" vector-effect="non-scaling-stroke" d="M-146 -30C-94 -72 -66 -8 -18 -41S136 -64 144 -19S43 5 36 36S-59 85 -72 42S-191 15 -146 -30Z"/>`)
+}
+for(let i=0;i<86;i++){
+ $('#stars').insertAdjacentHTML('beforeend',`<circle cx="${(i*137)%1200}" cy="${(i*i*13+i)%57}" r="${i%7===0?1.3:.65}" opacity="${.3+(i%6)/10}"/>`)
+}
+function setHeader(i){
+ choose('#headers',i)
+ document.body.dataset.header=['cinnamon','gnome','plasma','waves'][i]
+}
+Array.from($('#headers').children).forEach((button,i)=>button.onclick=()=>setHeader(i))
+function layout(){
+ const style=$('#layout').value
+ document.body.classList.remove('bands','cards','rails','blue')
+ if(style==='blue'){
+  document.body.classList.add('cards','blue')
+  setHeader(3)
+ }else{
+  document.body.classList.add(style)
+  delete document.body.dataset.header
+ }
+ $('#headers').hidden=style!=='blue'
+ theme(style==='rails')
+ $('#strength').value=style==='rails'?15:10
+ tint()
+}
+$('#layout').onchange=layout
+layout()
+show(release)
+</script>
+</body>
+</html>

@@ -163,8 +163,9 @@ export const webBackend: Backend = {
     for await (const [name, child] of h.entries()) {
       if (name.startsWith('.') || name === 'node_modules') continue;
       const path = dir.replace(/\/$/, '') + '/' + name;
-      if (child.kind === 'directory') entries.push({ name, path, isDir: true });
-      else if (isEditable(name)) entries.push({ name, path, isDir: false });
+      if (child.kind !== 'directory' && !isEditable(name)) continue;
+      registered.set(path, child as Handle);
+      entries.push({ name, path, isDir: child.kind === 'directory' });
     }
     return entries.sort((a, b) =>
       a.isDir !== b.isDir ? (a.isDir ? -1 : 1) : a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1,
@@ -226,6 +227,17 @@ export const webBackend: Backend = {
       if (isCancel(e)) return '';
       throw e;
     }
+  },
+
+  async getDefaultFolder() {
+    const [folder] = await loadHandles('defaultFolder');
+    return folder?.kind === 'directory' ? register(folder as FileSystemDirectoryHandle) : '';
+  },
+
+  async setDefaultFolder(path) {
+    const folder = registered.get(path);
+    if (path && folder?.kind !== 'directory') throw new Error('Choose a folder again.');
+    await saveHandles('defaultFolder', path && folder ? [folder] : []);
   },
 
   async newFile(near) {
@@ -370,10 +382,10 @@ export const webBackend: Backend = {
     }
   },
 
-  async rememberedItems() {
+  async rememberedItems(list = 'sidebar') {
     const items: { path: string; isDir: boolean }[] = [];
     let dropped = false;
-    for (const h of (await loadHandles('sidebar')) as Handle[]) {
+    for (const h of (await loadHandles(list)) as Handle[]) {
       // Deleted or moved since last time: quietly left out.
       if (await isGone(h)) {
         dropped = true;
@@ -381,13 +393,14 @@ export const webBackend: Backend = {
       }
       items.push({ path: await register(h), isDir: h.kind === 'directory' });
     }
-    if (dropped) await this.rememberItems(items);
+    if (dropped) await this.rememberItems(items, list);
     return items;
   },
 
-  async rememberItems(items) {
+  async rememberItems(items, list = 'sidebar') {
     const handles = items.map((it) => registered.get(it.path)).filter((h): h is Handle => !!h);
-    await saveHandles('sidebar', handles);
+    if (list === 'favorites' && handles.length !== items.length) throw new Error('Folder access unavailable.');
+    await saveHandles(list, handles);
   },
 
   // The browser has no real folder paths to show, so each file is listed by name only.

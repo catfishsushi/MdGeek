@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
@@ -33,7 +34,9 @@ func readSettings() map[string]string {
 	if err != nil {
 		return settings
 	}
-	_ = json.Unmarshal(data, &settings)
+	if err := json.Unmarshal(data, &settings); err != nil || settings == nil {
+		return map[string]string{}
+	}
 	return settings
 }
 
@@ -51,6 +54,9 @@ func (a *App) SetSetting(key string, value string) error {
 	path, err := settingsPath()
 	if err != nil {
 		return err
+	}
+	if key == "defaultFolder" && value != "" && (!filepath.IsAbs(value) || !a.IsDir(value)) {
+		return errors.New("choose an existing folder")
 	}
 	settings := readSettings()
 	settings[key] = value
