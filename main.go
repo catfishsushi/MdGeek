@@ -41,8 +41,11 @@ func main() {
 				runtime.EventsEmit(app.ctx, "open-paths", absExisting(data.Args, data.WorkingDirectory))
 			},
 		},
-		OnStartup:     app.startup,
-		OnShutdown:    func(_ context.Context) { app.closeTerminals() },
+		OnStartup: app.startup,
+		OnShutdown: func(_ context.Context) {
+			app.closeSQL()
+			app.closeTerminals()
+		},
 		OnBeforeClose: app.beforeClose,
 		Bind:          []interface{}{app},
 	})

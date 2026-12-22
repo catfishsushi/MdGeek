@@ -75,8 +75,10 @@
                     <div class="fname"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span id="sidebar-title">No folder open</span></div>
                 </div>
                 <div class="ibs">
+                    <button id="btn-add-folder" class="ib" title="Add folder (Ctrl+Shift+O)" aria-label="Add folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+                    <button id="btn-settings" class="ib" title="Settings" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.6 2.6 1.9 1.1 2.6-.8 2 3.5-2 1.9v3.4l2 1.9-2 3.5-2.6-.8-1.9 1.1L14 22h-4l-.6-2.6-1.9-1.1-2.6.8-2-3.5 2-1.9v-3.4l-2-1.9 2-3.5 2.6.8 1.9-1.1z"/><circle cx="12" cy="12" r="3.3"/></svg></button>
                     <button id="btn-refresh" class="ib" title="Refresh" aria-label="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
-                    <button id="btn-close-folder" class="ib" title="Close folder (the files stay on disk)" aria-label="Close folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                    <button id="btn-close-folder" class="ib" title="Close all except favorites" aria-label="Close all except favorites"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
                 </div>
             </div>
             <div id="tree"></div>
@@ -88,9 +90,10 @@
         <section id="content">
             <div id="tab-strip">
                 <div id="tabs" class="tabs" role="tablist"></div>
-                <div id="terminal-actions" hidden>
-                    <button id="btn-new-terminal" class="btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l6 6-6 6m9 0h7"/></svg>New Terminal</button>
-                    <button id="btn-terminal-style" class="btn">Styling</button>
+                <div id="desktop-actions" hidden>
+                    <button id="btn-new-sql" class="btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a8 3 0 1 0 16 0a8 3 0 1 0 -16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0"/></svg>New SQL</button>
+                    <button id="btn-new-terminal" class="btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l6 6-6 6m9 0h7"/></svg>New Terminal</button>
+                    <button id="btn-terminal-style" class="btn" hidden>Styling</button>
                 </div>
             </div>
             <div id="group-tabs" class="tabs" role="group" aria-label="Grouped tabs"></div>
@@ -148,6 +151,21 @@
 </div>
 <div id="print-root"></div>
 <script src="./src/main.ts" type="module"></script>
+<dialog id="settings" class="dialog compact-dialog" aria-labelledby="settings-title">
+    <form>
+        <h2 id="settings-title">Settings</h2>
+        <strong>Default folder</strong>
+        <p>Open this folder in Explorer when MdGeek starts.</p>
+        <output id="default-folder"></output>
+        <button id="choose-folder" type="button" class="btn" autofocus>Choose folder…</button>
+        <button id="clear-default" type="button" class="btn">Clear</button>
+        <p id="settings-error" role="alert"></p>
+        <div class="dialog-foot">
+            <button id="cancel-settings" type="button" class="btn">Cancel</button>
+            <button id="save-settings" class="btn pri">Save</button>
+        </div>
+    </form>
+</dialog>
 <dialog id="terminal-style" class="dialog compact-dialog" aria-labelledby="terminal-style-title">
     <form method="dialog">
         <h2 id="terminal-style-title">Terminal styling</h2>
@@ -177,16 +195,6 @@
         <div class="dialog-foot"><button class="btn">Done</button></div>
     </form>
 </dialog>
-<dialog id="terminal-rename" class="dialog compact-dialog" aria-labelledby="terminal-rename-title">
-    <form method="dialog">
-        <h2 id="terminal-rename-title">Rename terminal</h2>
-        <label>Tab name <input name="title" type="text" maxlength="64" autofocus></label>
-        <div class="dialog-foot">
-            <button class="btn" value="cancel" type="button" id="btn-terminal-rename-cancel">Cancel</button>
-            <button class="btn" value="rename">Rename</button>
-        </div>
-    </form>
-</dialog>
 <dialog id="tab-color-dialog" class="dialog compact-dialog" aria-labelledby="tab-color-title">
     <form method="dialog">
         <h2 id="tab-color-title">Edit tab color</h2>
@@ -198,20 +206,24 @@
         </div>
     </form>
 </dialog>
-<div id="tab-menu" class="menu" role="group" aria-label="Tab actions" hidden>
+<div id="folder-menu" class="menu context-menu" hidden>
+    <button id="btn-tree-favorite" class="opt" type="button">Add to favorites</button>
+    <button id="btn-folder-terminal" class="opt" type="button">Create terminal here</button>
+</div>
+<div id="tab-menu" class="menu context-menu" role="group" aria-label="Tab actions" hidden>
     <button id="btn-tab-color" class="opt" type="button">Edit tab color…</button>
-    <button id="btn-tab-rename" class="opt" type="button">Rename…</button>
+    <button id="btn-tab-rename" class="opt" type="button">Rename</button>
     <button id="btn-tab-group" class="opt" type="button">Move to group…</button>
 </div>
 <dialog id="tab-group-dialog" class="dialog compact-dialog" aria-labelledby="tab-group-title">
     <form method="dialog">
-        <h2 id="tab-group-title">Move to group</h2>
-        <label id="tab-group-choice">Group <select></select></label>
-        <label id="tab-group-name">Group name <input type="text" maxlength="64"></label>
+        <h2><span id="tab-group-title">Move to group</span></h2>
+        <label id="tab-group-choice">Destination <select></select></label>
+        <label id="tab-group-name">Group name <input type="text" maxlength="64" placeholder="Enter a group name"></label>
         <div class="dialog-foot">
             <button id="btn-ungroup" class="btn" type="button">Ungroup tabs</button>
             <button id="btn-tab-group-cancel" class="btn" type="button">Cancel</button>
-            <button class="btn" value="apply">Apply</button>
+            <button id="btn-tab-group-apply" class="btn pri" value="apply">Create group</button>
         </div>
     </form>
 </dialog>

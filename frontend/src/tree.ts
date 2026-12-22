@@ -1,5 +1,5 @@
 // The sidebar file tree. Folders load their contents when first expanded.
-// It shows either one opened folder's contents, or a list of files and folders dropped onto it.
+// Each top-level folder has its own expansion state and scroll position.
 import { backend, Entry } from './backend';
 import { NoAccess } from './backend/errors';
 import { basename, isInside, samePath } from './paths';
@@ -11,6 +11,7 @@ type Node = Pick<Entry, 'name' | 'path' | 'isDir'>;
 export interface TreeChrome {
   sidebar: HTMLElement; // gets the class "has-items" while anything is listed
   title: HTMLElement;
+  close: HTMLButtonElement;
   count: HTMLElement;
   where: HTMLElement;
 }
@@ -23,87 +24,84 @@ const FILE_ICON = svg('ic', '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a
 
 export class Tree {
   private roots: TreeItem[] = [];
-  private expanded = new Set<string>();
+  private favorites: TreeItem[] = [];
+  private sections = new Map<string, { element: HTMLElement; expanded: Set<string> }>();
   private active: string | null = null;
 
   constructor(
     private container: HTMLElement,
     private chrome: TreeChrome,
     private onOpenFile: (path: string) => void,
-    /** Called when the top-level list changes, so it can be remembered for next time. */
-    private onRootsChange: (items: TreeItem[]) => void = () => {},
+    private onSaveError: (message: string) => void,
   ) {}
 
-  get isEmpty(): boolean {
-    return this.roots.length === 0;
+  isFavorite(path: string): boolean {
+    return this.favorites.some((item) => samePath(item.path, path));
   }
 
-  /** Shows one folder's contents, replacing whatever was shown. */
-  async setRoot(path: string): Promise<void> {
-    this.roots = [{ path, isDir: true }];
-    this.expanded.clear();
-    this.onRootsChange(this.roots.slice());
-    await this.refresh();
+  // Keep the original order so removing a favorite restores its position.
+  private get listed(): TreeItem[] {
+    return [...this.favorites, ...this.roots.filter((r) => !this.isFavorite(r.path))];
   }
 
-  /**
-   * Lists last session's items, ahead of anything already listed. Folders start collapsed, since the
-   * browser may need a click to allow access again.
-   */
   async restore(items: TreeItem[]): Promise<void> {
-    const fresh = items.filter((it) => !this.roots.some((r) => samePath(r.path, it.path)));
-    this.roots = [...fresh, ...this.roots];
-    await this.refresh();
+    const favorites = await backend.rememberedItems('favorites').catch((error) => {
+      this.onSaveError('Could not restore favorites: ' + error);
+      return [];
+    });
+    this.favorites = favorites;
+    this.roots = [...items.filter((it) => !this.roots.some((r) => samePath(r.path, it.path))), ...this.roots];
+    this.render();
   }
 
-  /** Lists more files and folders alongside what's already shown. Ones already listed are skipped. */
-  async add(items: TreeItem[]): Promise<void> {
-    const fresh = items.filter((it) => !this.roots.some((r) => samePath(r.path, it.path)));
-    if (fresh.length === 0) return;
-    // An opened folder was showing its contents directly. It becomes one entry in the list, kept open.
-    if (this.isSingleFolder()) this.expanded.add(this.roots[0].path);
-    for (const it of fresh) if (it.isDir) this.expanded.add(it.path);
-    this.roots.push(...fresh);
-    this.onRootsChange(this.roots.slice());
-    await this.refresh();
+  private saveRoots(): void {
+    void backend.rememberItems(this.roots.slice()).catch((e) => this.onSaveError('Could not save Explorer: ' + e));
   }
 
-  /** Empties the pane. Nothing on disk changes. */
-  async clear(): Promise<void> {
+  add(items: TreeItem[]): void {
+    for (const item of items) {
+      if (!this.roots.some((r) => samePath(r.path, item.path))) this.roots.push(item);
+    }
+    this.saveRoots();
+    this.render();
+  }
+
+  clear(): void {
     this.roots = [];
-    this.expanded.clear();
-    this.onRootsChange([]);
-    await this.refresh();
+    this.saveRoots();
+    this.render();
   }
 
   /** Whether the path is already in the pane, listed itself or inside a listed folder. */
   shows(path: string): boolean {
-    return this.roots.some((r) => (r.isDir ? isInside(path, r.path) : samePath(r.path, path)));
+    return this.listed.some((r) => (r.isDir ? isInside(path, r.path) : samePath(r.path, path)));
   }
 
   /** The first folder listed in the pane, or null if only files (or nothing) are listed. */
   firstFolder(): string | null {
-    return this.roots.find((r) => r.isDir)?.path ?? null;
+    return this.listed.find((r) => r.isDir)?.path ?? null;
   }
 
   /** The listed folder that contains the path, if any. */
   rootFor(path: string): string | null {
-    return this.roots.find((r) => r.isDir && isInside(path, r.path))?.path ?? null;
+    return this.listed.find((r) => r.isDir && isInside(path, r.path))?.path ?? null;
   }
 
-  private async remove(path: string): Promise<void> {
+  private remove(path: string): void {
     this.roots = this.roots.filter((r) => r.path !== path);
-    this.onRootsChange(this.roots.slice());
-    await this.refresh();
+    this.saveRoots();
+    this.render();
   }
 
-  private isSingleFolder(): boolean {
-    return this.roots.length === 1 && this.roots[0].isDir;
+  singleItem(): TreeItem | undefined {
+    const items = this.listed;
+    return items.length === 1 ? items[0] : undefined;
   }
 
   /** Header and footer: what is listed, how many files are showing, and where they are. */
   private showChrome(): void {
-    const r = this.roots;
+    const r = this.listed;
+    this.chrome.close.disabled = !this.roots.some((item) => !this.isFavorite(item.path));
     const { sidebar, title, where } = this.chrome;
     sidebar.classList.toggle('has-items', r.length > 0);
     title.textContent =
@@ -129,27 +127,61 @@ export class Tree {
     });
   }
 
-  async refresh(): Promise<void> {
-    this.container.replaceChildren();
-    if (this.roots.length === 0) {
-      const msg = document.createElement('div');
-      msg.className = 'side-empty';
-      msg.textContent = 'Open a folder to browse its Markdown and HTML files here. You can also drop files and folders on this pane.';
-      this.container.appendChild(msg);
-    } else if (this.isSingleFolder()) {
-      const group = document.createElement('div');
-      group.className = 'tree-root';
-      this.container.appendChild(group);
-      await this.fill(group, this.roots[0].path, 0);
-    } else {
-      for (const r of this.roots) {
-        const node = await this.buildNode({ name: basename(r.path) || r.path, path: r.path, isDir: r.isDir }, 0);
-        node.classList.add('tree-root');
-        this.addRemoveButton(node.firstElementChild as HTMLElement, r.path);
-        this.container.appendChild(node);
+  refresh(): void {
+    this.render(true);
+  }
+
+  // Reuse existing sections when adding or favoriting an item so other trees stay in place.
+  private render(refresh = false): void {
+    const listed = this.listed;
+    this.container.querySelector('.side-empty')?.remove();
+    for (const [path, section] of this.sections) {
+      if (!listed.some((item) => item.path === path)) {
+        section.element.remove();
+        this.sections.delete(path);
       }
     }
+    if (!listed.length) {
+      const msg = document.createElement('div');
+      msg.className = 'side-empty';
+      msg.textContent = 'Open or drop folders here. Right-click a file or folder to add it to favorites.';
+      this.container.append(msg);
+    }
+    listed.forEach((item, index) => {
+      const { path } = item;
+      let section = this.sections.get(path);
+      if (!section || refresh) {
+        const expanded = section?.expanded ?? new Set<string>();
+        const scroll = section?.element.lastElementChild?.scrollTop ?? 0;
+        section?.element.remove();
+        const element = this.buildNode({ ...item, name: basename(path) || path }, 0, expanded, scroll);
+        element.classList.add('tree-root');
+        this.addRemoveButton(element.firstElementChild as HTMLElement, path);
+        section = { element, expanded };
+        this.sections.set(path, section);
+      }
+      const at = this.container.children[index];
+      if (at !== section.element) this.container.insertBefore(section.element, at ?? null);
+    });
+    this.container.querySelectorAll<HTMLElement>('.node[data-path]').forEach((row) => {
+      this.markFavorite(row, row.dataset.path!);
+    });
     this.showChrome();
+  }
+
+  private markFavorite(row: HTMLElement, path: string): void {
+    const favorite = this.isFavorite(path);
+    row.classList.toggle('favorite', favorite);
+    row.querySelector('.node-action')?.setAttribute('aria-description', favorite ? 'Favorite' : '');
+  }
+
+  toggleFavorite({ path, isDir }: TreeItem): void {
+    this.favorites = this.isFavorite(path)
+      ? this.favorites.filter((item) => !samePath(item.path, path))
+      : [...this.favorites, { path, isDir }];
+    this.render();
+    void backend.rememberItems(this.favorites, 'favorites')
+      .catch((e) => this.onSaveError('Could not save favorites: ' + e));
   }
 
   private addRemoveButton(row: HTMLElement, path: string): void {
@@ -165,7 +197,7 @@ export class Tree {
     row.appendChild(btn);
   }
 
-  private async fill(parent: HTMLElement, dir: string, depth: number): Promise<void> {
+  private async fill(parent: HTMLElement, dir: string, depth: number, expanded: Set<string>): Promise<void> {
     let entries: Entry[];
     try {
       entries = await backend.listDir(dir);
@@ -179,7 +211,7 @@ export class Tree {
         ask.textContent = `Allow access to ${basename(dir) || dir}`;
         ask.addEventListener('click', () => {
           parent.replaceChildren();
-          void this.fill(parent, dir, depth).then(() => this.updateCount());
+          void this.fill(parent, dir, depth, expanded).then(() => this.updateCount());
         });
         msg.append(ask);
       } else {
@@ -188,7 +220,7 @@ export class Tree {
       parent.appendChild(msg);
       return;
     }
-    if (entries.length === 0 && depth === 0) {
+    if (entries.length === 0 && depth === 1) {
       const msg = document.createElement('div');
       msg.className = 'tree-empty';
       msg.textContent = 'No Markdown or HTML files here.';
@@ -196,69 +228,64 @@ export class Tree {
       return;
     }
     for (const entry of entries) {
-      parent.appendChild(await this.buildNode(entry, depth));
+      parent.appendChild(this.buildNode(entry, depth, expanded));
     }
   }
 
-  private async buildNode(entry: Node, depth: number): Promise<HTMLElement> {
+  private buildNode(entry: Node, depth: number, expanded: Set<string>, scroll = 0): HTMLElement {
     const wrap = document.createElement('div');
     const row = document.createElement('div');
     row.className = 'node ' + (entry.isDir ? 'dir' : 'file');
     row.dataset.path = entry.path;
-    row.tabIndex = 0;
-    row.setAttribute('role', 'button');
+    const action = document.createElement('button');
+    action.className = 'node-action';
+    row.append(action);
     // Files line up with folder icons: they have no arrow (14px) or the gap after it (8px).
-    row.style.paddingLeft = 8 + depth * 18 + (entry.isDir ? 0 : 22) + 'px';
+    action.style.paddingLeft = 8 + depth * 18 + (entry.isDir ? 0 : 22) + 'px';
     const ext = entry.isDir ? '' : (/\.[^.]+$/.exec(entry.name)?.[0] ?? '');
     const label = document.createElement('span');
     label.className = 'label';
     label.textContent = ext ? entry.name.slice(0, -ext.length) : entry.name;
     label.title = entry.path;
-    row.insertAdjacentHTML('beforeend', entry.isDir ? CHEVRON + FOLDER_ICON : FILE_ICON);
-    row.append(label);
+    action.insertAdjacentHTML('beforeend', entry.isDir ? CHEVRON + FOLDER_ICON : FILE_ICON);
+    action.append(label);
     if (ext) {
       const tag = document.createElement('span');
       tag.className = 'ext';
       tag.textContent = ext.toLowerCase();
-      row.append(tag);
+      action.append(tag);
     }
-    row.addEventListener('keydown', (e) => {
-      if (e.target === row && (e.key === 'Enter' || e.key === ' ')) {
-        e.preventDefault();
-        row.click();
-      }
-    });
+    this.markFavorite(row, entry.path);
     wrap.appendChild(row);
 
     if (entry.isDir) {
-      const kids = document.createElement('div');
-      wrap.appendChild(kids);
       const setOpen = (open: boolean) => {
         row.classList.toggle('open', open);
-        row.setAttribute('aria-expanded', String(open));
-      };
-      const open = async () => {
-        setOpen(true);
-        kids.replaceChildren();
-        await this.fill(kids, entry.path, depth + 1);
-        this.setActive(this.active);
-      };
-      setOpen(false);
-      if (this.expanded.has(entry.path)) await open();
-      row.addEventListener('click', async () => {
-        if (this.expanded.has(entry.path)) {
-          this.expanded.delete(entry.path);
-          setOpen(false);
-          kids.replaceChildren();
+        action.setAttribute('aria-expanded', String(open));
+        wrap.classList.toggle('expanded', open);
+        // Each load gets a fresh container so a late response cannot reopen a closed folder.
+        row.nextElementSibling?.remove();
+        if (open) {
+          expanded.add(entry.path);
+          const kids = document.createElement('div');
+          kids.className = 'children';
+          wrap.append(kids);
+          void this.fill(kids, entry.path, depth + 1, expanded).then(() => {
+            kids.scrollTop = scroll;
+            scroll = 0;
+            this.updateCount();
+          });
         } else {
-          this.expanded.add(entry.path);
-          await open();
+          expanded.delete(entry.path);
+          this.updateCount();
         }
-        this.updateCount();
-      });
+      };
+      action.setAttribute('aria-expanded', 'false');
+      if (expanded.has(entry.path)) setOpen(true);
+      action.addEventListener('click', () => setOpen(!expanded.has(entry.path)));
     } else {
       if (entry.path === this.active) row.classList.add('active');
-      row.addEventListener('click', () => this.onOpenFile(entry.path));
+      action.addEventListener('click', () => this.onOpenFile(entry.path));
     }
     return wrap;
   }

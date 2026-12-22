@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -18,6 +19,8 @@ type App struct {
 	ctx       context.Context
 	closing   bool
 	terminals terminalSessions
+	queries   sync.Map // run ID to context.CancelFunc
+	servers   sync.Map // SQL Server session ID to *sql.DB
 }
 
 // Entry is one item in the sidebar file tree.

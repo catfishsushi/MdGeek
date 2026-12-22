@@ -26,8 +26,7 @@ async function run<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => I
   }
 }
 
-/** Which saved list: the left pane's items, or the Recent files. */
-export type ListKey = 'sidebar' | 'recent';
+export type ListKey = 'sidebar' | 'favorites' | 'recent' | 'defaultFolder';
 
 /** The saved handles, in order. [] if there are none or storage isn't available. */
 export async function loadHandles(key: ListKey): Promise<FileSystemHandle[]> {
@@ -42,7 +41,8 @@ export async function loadHandles(key: ListKey): Promise<FileSystemHandle[]> {
 export async function saveHandles(key: ListKey, list: FileSystemHandle[]): Promise<void> {
   try {
     await run('readwrite', (s) => s.put(list, key));
-  } catch {
+  } catch (error) {
+    if (key === 'defaultFolder' || key === 'favorites') throw error;
     // Not remembered next time; nothing else is affected.
   }
 }
