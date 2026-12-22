@@ -137,10 +137,14 @@ export class Tree {
       msg.textContent = 'Open a folder to browse its Markdown and HTML files here. You can also drop files and folders on this pane.';
       this.container.appendChild(msg);
     } else if (this.isSingleFolder()) {
-      await this.fill(this.container, this.roots[0].path, 0);
+      const group = document.createElement('div');
+      group.className = 'tree-root';
+      this.container.appendChild(group);
+      await this.fill(group, this.roots[0].path, 0);
     } else {
       for (const r of this.roots) {
         const node = await this.buildNode({ name: basename(r.path) || r.path, path: r.path, isDir: r.isDir }, 0);
+        node.classList.add('tree-root');
         this.addRemoveButton(node.firstElementChild as HTMLElement, r.path);
         this.container.appendChild(node);
       }

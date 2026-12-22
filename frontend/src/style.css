@@ -3,14 +3,14 @@
    reads only the variables. Adding a theme takes one block here plus one entry in THEMES in main.ts. */
 
 .th-light {
-  --bg: #EEEFF1;           /* window background */
+  --bg: #EDF1FA;           /* window background */
   --side: transparent;     /* sidebar background */
   --panel: #FFFFFF;        /* editor panel */
-  --panelline: #E3E5E8;
-  --ink: #16181D;          /* text */
-  --ink2: #5A5F69;         /* secondary text */
+  --panelline: #D7DFEF;
+  --ink: #20293B;          /* text */
+  --ink2: #53647F;         /* secondary text */
   --ink3: #8B909A;         /* faint text and icons */
-  --line: #E8EAED;         /* dividers */
+  --line: #D7DFEF;         /* dividers */
   --btn: #FFFFFF;
   --btnline: #D8DBE0;
   --btnh: #F4F5F7;         /* button hover */
@@ -18,21 +18,21 @@
   --track: #E2E4E8;        /* two-button toggle background */
   --trackline: transparent;
   --on: #FFFFFF;           /* chosen half of the toggle */
-  --onink: #16181D;
+  --onink: #20293B;
   --onshadow: 0 1px 2px rgba(16, 24, 40, .14), 0 0 0 1px rgba(16, 24, 40, .04);
-  --acc: #2F54EB;          /* accent */
+  --acc: #3659CA;          /* accent */
   --logoink: #FFFFFF;      /* text on the accent colour */
   --accsoft: #EAEEFF;      /* accent tint, for highlights */
   --accink: #1D3AB5;       /* text on the accent tint */
   --hover: rgba(16, 24, 40, .05);
-  --dir: #5A5F69;          /* folder icons */
+  --dir: #53647F;          /* folder icons */
   --code: #F5F6F8;
   --ok: #1F9D57;
   --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 24px rgba(16, 24, 40, .06);
   --dropline: #CBD1DB;
   --dropbg: #FAFBFC;
   --menu: #FFFFFF;
-  --menuline: #E3E5E8;
+  --menuline: #D7DFEF;
   --menushadow: 0 12px 32px rgba(16, 24, 40, .13), 0 2px 6px rgba(16, 24, 40, .06);
   --warn-bg: #FFF8C5;
   --warn-line: #D4A72C;

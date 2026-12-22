@@ -12,7 +12,8 @@ import '@fontsource/rajdhani/latin-700.css';
 import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import './style.css';
-import './mdgeek-dark-slate.css'; // the Dark theme and the .mdGeek wordmark
+import './mdgeek-dark-slate.css';
+import './blue-cards.css';
 
 import { backend, RECENT_MAX, type RecentFile } from './backend';
 import { NeedsPermission, NoAccess } from './backend/errors';
@@ -313,8 +314,8 @@ function toast(msg: string, action?: ToastAction): void {
 // `dark` themes load the editors' dark styles; style.css recolors the rest. `docColors` themes set the
 // document colour variables (--head, --em and so on), which the Source view then uses for its colours.
 const THEMES: { id: ThemeSetting; label: string; swatch: [string, string]; dark: boolean; docColors?: boolean }[] = [
-  { id: 'light', label: 'Light', swatch: ['#FFFFFF', '#2F54EB'], dark: false },
-  { id: 'dark', label: 'Dark', swatch: ['#121821', '#7C9CFF'], dark: true },
+  { id: 'light', label: 'Light', swatch: ['#FFFFFF', '#3659CA'], dark: false },
+  { id: 'dark', label: 'Dark', swatch: ['#111A2B', '#AAC4FF'], dark: true },
   { id: 'retro', label: 'Retro', swatch: ['#141C78', '#FFD23F'], dark: true },
   { id: 'scifi', label: 'SciFi', swatch: ['#07101A', '#3FD0F0'], dark: true },
   { id: 'fantasy', label: 'Fantasy', swatch: ['#EAD9B0', '#8B1E1E'], dark: false },
