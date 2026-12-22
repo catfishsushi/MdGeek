@@ -1,5 +1,6 @@
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
+import { WebLinksAddon } from '@xterm/addon-web-links';
 import '@xterm/xterm/css/xterm.css';
 import * as Go from '../wailsjs/go/main/App';
 import { ClipboardGetText } from '../wailsjs/runtime/runtime';
@@ -60,9 +61,25 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
     screen.style.backgroundColor = style.background;
     screen.hidden = true;
     host.append(screen);
-    const terminal = new Terminal({ ...options(), scrollback: 10000 });
+    function openWebLink(event: MouseEvent, url: string) {
+      if (event.button !== 0 || terminal.hasSelection()) return;
+      if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) return;
+      void backend.openLink(url).catch((error) => report('Could not open link. ' + error));
+    }
+
+    const terminal = new Terminal({
+      ...options(),
+      scrollback: 10000,
+      // Programs can give a hyperlink a different label. Show its destination on hover.
+      linkHandler: {
+        activate: openWebLink,
+        hover: (_, url) => { screen.title = url; },
+        leave: () => { screen.removeAttribute('title'); },
+      },
+    });
     const fit = new FitAddon();
     terminal.loadAddon(fit);
+    terminal.loadAddon(new WebLinksAddon(openWebLink));
 
     let id: number | undefined;
     let closed = false;

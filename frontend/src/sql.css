@@ -1,0 +1,82 @@
+.sql-screen, .sql-panes, .sql-output {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.sql-screen[hidden] { display: none; }
+.sql-tools, .sql-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+}
+.sql-screen .btn { height: 30px; padding: 0 10px; }
+.sql-path, .sql-summary [role=status] {
+  flex: 1;
+  min-width: 80px;
+  color: var(--ink2);
+}
+.sql-path { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sql-mode {
+  padding: 3px 7px;
+  font-size: 12px;
+  border-radius: 6px;
+  background: var(--accsoft);
+  color: var(--accink);
+}
+.sql-editor, .sql-grid { flex: 1 1 0; min-height: 0; overflow: auto; }
+.sql-editor .cm-editor { height: 100%; font-size: 15px; }
+.sql-editor .cm-editor.cm-focused { outline: none; }
+.sql-editor .cm-scroller { font-family: var(--mono); }
+.sql-editor .cm-content { padding: 12px 8px; }
+.sql-editor .cm-gutters { background: var(--code); color: var(--ink2); border-color: var(--line); }
+.sql-panes.resizing { user-select: none; cursor: row-resize; }
+.sql-panes.resizing > :not(.stack-divider) { pointer-events: none; }
+.sql-grid { user-select: text; }
+.sql-grid table { border-spacing: 0; font: 13px/1.5 var(--mono); }
+.sql-grid :is(th, td) {
+  padding: 5px 12px;
+  text-align: left;
+  vertical-align: top;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 50ch;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.sql-grid th { position: sticky; top: 0; background: var(--code); }
+.sql-grid tr > :first-child { color: var(--ink2); text-align: right; }
+.sql-grid tbody tr:hover { background: var(--hover); }
+.sql-grid .sql-null { color: var(--ink2); font-style: italic; }
+.sql-grid pre {
+  margin: 12px;
+  padding: 12px;
+  background: var(--warn-bg);
+  border-left: 3px solid var(--warn-line);
+  font: 14px/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sql-connect { height: fit-content; width: min(460px, 96vw); font-size: 14px; }
+.sql-connect fieldset { display: grid; gap: 10px; min-width: 0; border: none; margin: 0; padding: 0; }
+.sql-connect .sql-saved, .sql-connect label.sql-check { display: flex; align-items: center; gap: 8px; }
+.sql-connect label { grid-template-columns: 7em minmax(0, 1fr); }
+.sql-connect input[type=checkbox] { width: auto; }
+.sql-connect :is(input:not([type=checkbox]), select) {
+  font: inherit;
+  padding: 6px 8px;
+  color: var(--ink);
+  background: var(--btn);
+  border: 1px solid var(--btnline);
+  border-radius: 6px;
+}
+.sql-connect small { color: var(--ink2); line-height: 1.4; }
+.sql-connect p { margin: 12px 0; }
+.sql-connect [role=status] { overflow-wrap: anywhere; font-weight: 600; }
+.sql-connect .dialog-foot { flex-wrap: wrap; padding: 12px 0 0; }
+.sql-test { margin-right: auto; }

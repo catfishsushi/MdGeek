@@ -33,6 +33,8 @@ export const wailsBackend: Backend = {
   writeFile: (path, content) => Go.WriteFile(path, content),
   pickFiles: async () => (await Go.PickFiles()) ?? [],
   pickFolder: () => Go.PickFolder(),
+  getDefaultFolder: () => Go.GetSetting('defaultFolder'),
+  setDefaultFolder: (path) => Go.SetSetting('defaultFolder', path),
   newFile: (near) => Go.NewFile(near),
   saveExport: (name, content) => Go.SaveExport(name, content),
   openLink: (target) => Go.OpenLink(target),
@@ -68,9 +70,17 @@ export const wailsBackend: Backend = {
   onFullScreenExit() {},
   checkForUpdate: async () => 'latest',
   allowSaving: async () => true,
-  // The desktop app starts with an empty left pane, as it always has.
-  rememberedItems: async () => [],
-  rememberItems: async () => {},
+  // Only starred items persist on desktop. The default folder is handled separately.
+  async rememberedItems(list = 'sidebar') {
+    if (list === 'sidebar') return [];
+    const saved: unknown = JSON.parse((await Go.GetSetting(list)) || '[]');
+    return Array.isArray(saved)
+      ? saved.filter((item) => typeof item?.path === 'string' && typeof item.isDir === 'boolean')
+      : [];
+  },
+  async rememberItems(items, list = 'sidebar') {
+    if (list === 'favorites') await Go.SetSetting(list, JSON.stringify(items));
+  },
 
   recentFiles: async () => (await recentPaths()).map((path) => ({ path, name: basename(path), where: dirname(path) })),
   async addRecent(path) {

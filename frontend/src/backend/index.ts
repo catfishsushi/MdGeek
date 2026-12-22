@@ -43,6 +43,8 @@ export interface Backend {
   pickFiles(): Promise<string[]>;
   /** Shows the "open folder" dialog. Returns "" if cancelled. */
   pickFolder(): Promise<string>;
+  getDefaultFolder(): Promise<string>;
+  setDefaultFolder(path: string): Promise<void>;
   /**
    * Asks where to save a new Markdown file, starting in the folder of near (a file or folder path; ""
    * lets the system choose), and creates it empty. Returns its path, or "" if cancelled. Choosing a file
@@ -86,9 +88,9 @@ export interface Backend {
    */
   allowSaving(path: string): Promise<boolean>;
   /** The left pane's top-level files and folders from last session, in order. [] if none. */
-  rememberedItems(): Promise<{ path: string; isDir: boolean }[]>;
+  rememberedItems(list?: 'sidebar' | 'favorites'): Promise<{ path: string; isDir: boolean }[]>;
   /** Saves the left pane's top-level files and folders for next session. */
-  rememberItems(items: { path: string; isDir: boolean }[]): Promise<void>;
+  rememberItems(items: { path: string; isDir: boolean }[], list?: 'sidebar' | 'favorites'): Promise<void>;
   /** Files opened lately, newest first, at most RECENT_MAX. Kept between sessions. */
   recentFiles(): Promise<RecentFile[]>;
   /** Puts a file at the top of the Recent files list (moving it there if it's already listed). */
