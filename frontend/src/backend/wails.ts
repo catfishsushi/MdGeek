@@ -27,6 +27,7 @@ const samePath = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const wailsBackend: Backend = {
   startupPaths: () => Go.StartupPaths(),
   listDir: (dir) => Go.ListDir(dir),
+  listRuleFiles: (folders) => Go.ListRuleFiles(folders),
   isDir: (path) => Go.IsDir(path),
   readFile: (path) => Go.ReadFile(path),
   statFile: (path) => Go.StatFile(path),

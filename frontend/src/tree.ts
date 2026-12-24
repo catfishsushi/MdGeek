@@ -2,10 +2,10 @@
 // Each top-level folder has its own expansion state and scroll position.
 import { backend, Entry } from './backend';
 import { NoAccess } from './backend/errors';
-import { basename, isInside, samePath } from './paths';
+import { basename, dirname, isInside, samePath } from './paths';
 
 export type TreeItem = { path: string; isDir: boolean };
-type Node = Pick<Entry, 'name' | 'path' | 'isDir'>;
+type Node = Pick<Entry, 'name' | 'path' | 'isDir'> & { isRuleFile?: boolean };
 
 /** The parts of the sidebar, outside the tree itself, that show what is listed. */
 export interface TreeChrome {
@@ -21,6 +21,9 @@ const svg = (cls: string, paths: string) =>
 const CHEVRON = svg('chev', '<path d="M9 6l6 6-6 6"/>');
 const FOLDER_ICON = svg('ic', '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>');
 const FILE_ICON = svg('ic', '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>');
+
+// Only used for drawing the folder. Never pass it to file, terminal or favorites commands.
+const rulesFolder = { name: 'AI Rules', path: '', isDir: true };
 
 export class Tree {
   private roots: TreeItem[] = [];
@@ -103,7 +106,7 @@ export class Tree {
     const r = this.listed;
     this.chrome.close.disabled = !this.roots.some((item) => !this.isFavorite(item.path));
     const { sidebar, title, where } = this.chrome;
-    sidebar.classList.toggle('has-items', r.length > 0);
+    sidebar.classList.toggle('has-items', r.length > 0 || !!backend.listRuleFiles);
     title.textContent =
       r.length === 0 ? 'No folder open' : r.length === 1 ? basename(r[0].path) || r[0].path : `${r.length} items`;
     title.title = r.map((x) => x.path).join('\n');
@@ -133,7 +136,7 @@ export class Tree {
 
   // Reuse existing sections when adding or favoriting an item so other trees stay in place.
   private render(refresh = false): void {
-    const listed = this.listed;
+    const listed = backend.listRuleFiles ? [rulesFolder, ...this.listed] : this.listed;
     this.container.querySelector('.side-empty')?.remove();
     for (const [path, section] of this.sections) {
       if (!listed.some((item) => item.path === path)) {
@@ -154,9 +157,10 @@ export class Tree {
         const expanded = section?.expanded ?? new Set<string>();
         const scroll = section?.element.lastElementChild?.scrollTop ?? 0;
         section?.element.remove();
-        const element = this.buildNode({ ...item, name: basename(path) || path }, 0, expanded, scroll);
+        const node = item === rulesFolder ? rulesFolder : { ...item, name: basename(path) || path };
+        const element = this.buildNode(node, 0, expanded, scroll);
         element.classList.add('tree-root');
-        this.addRemoveButton(element.firstElementChild as HTMLElement, path);
+        if (item !== rulesFolder) this.addRemoveButton(element.firstElementChild as HTMLElement, path);
         section = { element, expanded };
         this.sections.set(path, section);
       }
@@ -195,6 +199,32 @@ export class Tree {
       void this.remove(path);
     });
     row.appendChild(btn);
+  }
+
+  private async fillRules(parent: HTMLElement, expanded: Set<string>): Promise<void> {
+    if (!backend.listRuleFiles) return;
+    const status = document.createElement('div');
+    status.className = 'tree-empty';
+    status.setAttribute('role', 'status');
+    status.textContent = 'Looking for rule files…';
+    parent.append(status);
+    try {
+      const folders = this.listed.filter((item) => item.isDir).map((item) => item.path);
+      const { files, skipped } = await backend.listRuleFiles(folders);
+      status.textContent = files.length ? 'Edits autosave to the original files.' : 'No rule files found.';
+      if (skipped) status.textContent += ` Could not check ${skipped} locations.`;
+      for (const file of files) {
+        const node = this.buildNode({ ...file, isRuleFile: true }, 1, expanded);
+        const label = node.querySelector<HTMLElement>('.label')!;
+        const location = document.createElement('small');
+        location.textContent = dirname(file.path);
+        label.classList.add('rule-label');
+        label.append(location);
+        parent.append(node);
+      }
+    } catch (error) {
+      status.textContent = 'Could not find rule files. ' + error;
+    }
   }
 
   private async fill(parent: HTMLElement, dir: string, depth: number, expanded: Set<string>): Promise<void> {
@@ -236,17 +266,19 @@ export class Tree {
     const wrap = document.createElement('div');
     const row = document.createElement('div');
     row.className = 'node ' + (entry.isDir ? 'dir' : 'file');
-    row.dataset.path = entry.path;
+    if (entry !== rulesFolder) row.dataset.path = entry.path;
     const action = document.createElement('button');
     action.className = 'node-action';
     row.append(action);
     // Files line up with folder icons: they have no arrow (14px) or the gap after it (8px).
-    action.style.paddingLeft = 8 + depth * 18 + (entry.isDir ? 0 : 22) + 'px';
-    const ext = entry.isDir ? '' : (/\.[^.]+$/.exec(entry.name)?.[0] ?? '');
+    if (!entry.isRuleFile) action.style.paddingLeft = 8 + depth * 18 + (entry.isDir ? 0 : 22) + 'px';
+    const ext = entry.isDir || entry.isRuleFile ? '' : (/\.[^.]+$/.exec(entry.name)?.[0] ?? '');
     const label = document.createElement('span');
     label.className = 'label';
     label.textContent = ext ? entry.name.slice(0, -ext.length) : entry.name;
-    label.title = entry.path;
+    label.title = entry === rulesFolder
+      ? 'Find global rules and rules in ~/dev and Explorer folders. Refresh to search again.'
+      : entry.path;
     action.insertAdjacentHTML('beforeend', entry.isDir ? CHEVRON + FOLDER_ICON : FILE_ICON);
     action.append(label);
     if (ext) {
@@ -270,7 +302,10 @@ export class Tree {
           const kids = document.createElement('div');
           kids.className = 'children';
           wrap.append(kids);
-          void this.fill(kids, entry.path, depth + 1, expanded).then(() => {
+          const loaded = entry === rulesFolder
+            ? this.fillRules(kids, expanded)
+            : this.fill(kids, entry.path, depth + 1, expanded);
+          void loaded.then(() => {
             kids.scrollTop = scroll;
             scroll = 0;
             this.updateCount();
