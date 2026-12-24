@@ -102,6 +102,10 @@ export function TerminalAvailable() {
   return window['go']['main']['App']['TerminalAvailable']();
 }
 
+export function TerminalWindowsBuild() {
+  return window['go']['main']['App']['TerminalWindowsBuild']();
+}
+
 export function WriteFile(arg1, arg2) {
   return window['go']['main']['App']['WriteFile'](arg1, arg2);
 }

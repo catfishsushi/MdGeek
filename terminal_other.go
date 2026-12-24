@@ -1,9 +1,9 @@
-//go:build !linux
+//go:build !linux && !windows
 
 package main
 
 import "errors"
 
 func startTerminal(string, uint16, uint16) (*terminalSession, error) {
-	return nil, errors.New("the terminal is available on Linux")
+	return nil, errors.New("the terminal is available on Linux and Windows")
 }
