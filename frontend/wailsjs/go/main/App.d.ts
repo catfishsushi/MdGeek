@@ -16,6 +16,8 @@ export function IsDir(arg1:string):Promise<boolean>;
 
 export function ListDir(arg1:string):Promise<Array<main.Entry>>;
 
+export function ListRuleFiles(arg1:Array<string>):Promise<main.RuleFiles>;
+
 export function NewFile(arg1:string):Promise<string>;
 
 export function OpenLink(arg1:string):Promise<void>;

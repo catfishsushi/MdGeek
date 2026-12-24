@@ -1111,6 +1111,12 @@ function isTerminalKey(event: KeyboardEvent): boolean {
   return event.target instanceof Element && !!event.target.closest('.terminal-screen');
 }
 
+function addToolTab(tab: ToolTab, group?: TabGroup): void {
+  if (group && openGroups().has(group)) tabGroups.set(tab, group);
+  entries.push(tab);
+  activateEntry(tab);
+}
+
 function closeTool(tab: ToolTab): void {
   const index = entries.indexOf(tab);
   if (index < 0) return;
@@ -2393,7 +2399,7 @@ function setupTreeMenu(): void {
 
   function show(event: MouseEvent | KeyboardEvent): void {
     if (!(event.target instanceof Element)) return;
-    const row = event.target.closest<HTMLElement>('.node, .fname');
+    const row = event.target.closest<HTMLElement>('.node[data-path], .fname');
     if (!row) return;
     const target = row.dataset.path
       ? { path: row.dataset.path, isDir: row.classList.contains('dir') }
@@ -2578,10 +2584,10 @@ if (import.meta.env.MODE !== 'web') {
   $('desktop-actions').hidden = false;
   $('btn-new-sql').addEventListener('click', async () => {
     try {
+      const group = current ? tabGroups.get(current) : undefined;
       const { createSqlTab } = await import('./sql');
       const tab = createSqlTab($('content'), sourceLook(), stackDivider, renderTabs);
-      entries.push(tab);
-      activateEntry(tab);
+      addToolTab(tab, group);
     } catch (error) {
       toast('Could not open the SQL editor. ' + error);
     }
@@ -2592,17 +2598,16 @@ if (import.meta.env.MODE !== 'web') {
       const open = $('btn-new-terminal');
       const style = $('btn-terminal-style');
       open.hidden = style.hidden = false;
-      const createTerminal = (dir: string) => {
+      const createTerminal = (dir: string, group?: TabGroup) => {
         const tab = tools.create(dir, (changedTab) => {
           const button = terminalButtons.get(changedTab);
           if (button) applyTabColor(button, changedTab);
         });
-        entries.push(tab);
-        activateEntry(tab);
+        addToolTab(tab, group);
       };
       open.addEventListener('click', () => {
         const path = focused.active?.path || lastWorkPath;
-        createTerminal(path ? dirname(path) : '');
+        createTerminal(path ? dirname(path) : '', current ? tabGroups.get(current) : undefined);
       });
       createFolderTerminal = createTerminal;
       style.addEventListener('click', tools.style);

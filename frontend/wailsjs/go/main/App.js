@@ -30,6 +30,10 @@ export function ListDir(arg1) {
   return window['go']['main']['App']['ListDir'](arg1);
 }
 
+export function ListRuleFiles(arg1) {
+  return window['go']['main']['App']['ListRuleFiles'](arg1);
+}
+
 export function NewFile(arg1) {
   return window['go']['main']['App']['NewFile'](arg1);
 }

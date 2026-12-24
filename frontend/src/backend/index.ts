@@ -33,6 +33,7 @@ export interface Backend {
   startupPaths(): Promise<string[]>;
   /** Subfolders and Markdown files directly inside dir, folders first. */
   listDir(dir: string): Promise<Entry[]>;
+  listRuleFiles?(folders: string[]): Promise<{ files: Entry[]; skipped: number }>;
   isDir(path: string): Promise<boolean>;
   readFile(path: string): Promise<FileData>;
   /** The file's modified time. Fails if the file is gone. */
