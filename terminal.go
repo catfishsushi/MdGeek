@@ -31,7 +31,11 @@ type TerminalOutput struct {
 	AssistantActive bool   `json:"assistantActive"`
 }
 
-func (a *App) TerminalAvailable() bool { return runtime.GOOS == "linux" }
+var windowsBuild uint32
+
+func (a *App) TerminalWindowsBuild() uint32 { return windowsBuild }
+
+func (a *App) TerminalAvailable() bool { return runtime.GOOS == "linux" || runtime.GOOS == "windows" }
 
 func (a *App) StartTerminal(dir string, cols, rows uint16) (int, error) {
 	sessions := &a.terminals

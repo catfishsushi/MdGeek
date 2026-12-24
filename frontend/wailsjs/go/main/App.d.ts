@@ -52,6 +52,8 @@ export function StatFile(arg1:string):Promise<number>;
 
 export function TerminalAvailable():Promise<boolean>;
 
+export function TerminalWindowsBuild():Promise<number>;
+
 export function WriteFile(arg1:string,arg2:string):Promise<number>;
 
 export function WriteTerminal(arg1:number,arg2:string):Promise<void>;

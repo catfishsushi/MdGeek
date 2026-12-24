@@ -28,6 +28,7 @@ export interface TerminalTab {
 
 export async function terminalTools(host: HTMLElement, bar: HTMLElement, report: (message: string) => void) {
   if (!(await Go.TerminalAvailable())) return null;
+  const buildNumber = await Go.TerminalWindowsBuild();
 
   const style = { ...defaults };
   try {
@@ -70,6 +71,7 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
     const terminal = new Terminal({
       ...options(),
       scrollback: 10000,
+      windowsPty: buildNumber ? { backend: 'conpty', buildNumber } : undefined,
       // Programs can give a hyperlink a different label. Show its destination on hover.
       linkHandler: {
         activate: openWebLink,
