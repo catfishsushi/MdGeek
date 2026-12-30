@@ -19,10 +19,13 @@ const defaults = {
 
 export interface TerminalTab {
   terminalNumber: number;
+  readonly startDir: string;
   name: string;
   assistantActive: boolean;
+  conversation?: { dir: string; resume: string };
   screen: HTMLElement;
   show(visible: boolean): void;
+  insertDictation(text: string): string | void;
   close(): void;
 }
 
@@ -56,7 +59,7 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
   const updates = new Set<() => void>();
   let next = 0;
 
-  function create(dir: string, onSessionChange: (tab: TerminalTab) => void): TerminalTab {
+  function create(dir: string, onSessionChange: (tab: TerminalTab) => void, resume = ''): TerminalTab {
     const screen = document.createElement('div');
     screen.className = 'terminal-screen';
     screen.style.backgroundColor = style.background;
@@ -90,15 +93,28 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
     let timer = 0;
     let writes = Promise.resolve();
     let sizes = Promise.resolve();
-    function setAssistantActive(active: boolean) {
-      if (tab.assistantActive === active) return;
+    let restoring = Boolean(resume);
+    let title = '';
+    let nextCheck = 0;
+    terminal.onTitleChange(value => {
+      title = value;
+      nextCheck = 0;
+    });
+    function updateSession(active: boolean, conversation?: TerminalTab['conversation']) {
+      if (!active) {
+        title = '';
+        nextCheck = 0;
+      }
+      if (tab.assistantActive === active && tab.conversation?.resume === conversation?.resume
+          && tab.conversation?.dir === conversation?.dir) return;
       tab.assistantActive = active;
+      tab.conversation = conversation;
       onSessionChange(tab);
     }
     function finish(message: string) {
       if (closed || ended) return;
       ended = true;
-      setAssistantActive(false);
+      updateSession(false);
       window.clearTimeout(timer);
       terminal.write('\r\n' + message + '\r\n');
       if (id !== undefined) void Go.CloseTerminal(id).catch(report);
@@ -108,12 +124,22 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
       try {
         const result = await Go.ReadTerminal(id);
         if (closed || ended) return;
-        setAssistantActive(result.assistantActive);
         if (result.data) {
           const bytes = Uint8Array.from(atob(result.data), (char) => char.charCodeAt(0));
           await new Promise<void>((resolve) => terminal.write(bytes, resolve));
         }
         if (closed || ended) return;
+        if (result.assistantActive && performance.now() >= nextCheck) {
+          nextCheck = performance.now() + 500;
+          const found = await Go.TerminalConversation(id, title);
+          if (closed || ended) return;
+          // Keep the saved ID while the CLI loads its session metadata.
+          if (found.resume) restoring = false;
+          updateSession(true, found.resume ? found : restoring ? tab.conversation : undefined);
+        } else if (!result.assistantActive && (tab.assistantActive || result.data)) {
+          if (tab.assistantActive) restoring = false;
+          updateSession(false, restoring ? tab.conversation : undefined);
+        }
         if (result.exited) finish('Shell exited.');
         else timer = window.setTimeout(poll, screen.hidden ? 120 : 24);
       } catch (error) {
@@ -186,7 +212,7 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
     async function start() {
       started = true;
       try {
-        const session = await Go.StartTerminal(dir, terminal.cols, terminal.rows);
+        const session = await Go.StartTerminal(dir, terminal.cols, terminal.rows, resume);
         if (closed) {
           await Go.CloseTerminal(session);
           return;
@@ -202,6 +228,8 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
 
     const tab: TerminalTab = {
       terminalNumber: ++next,
+      startDir: dir,
+      conversation: resume ? { dir, resume } : undefined,
       name: '',
       assistantActive: false,
       screen,
@@ -213,6 +241,12 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
         resize();
         terminal.focus();
         if (!started) void start();
+      },
+      insertDictation(text) {
+        if (closed || ended || screen.hidden || id === undefined) return 'The terminal is no longer available.';
+        terminal.paste(text);
+        requestAnimationFrame(() => terminal.focus());
+        return undefined;
       },
       close() {
         closed = true;

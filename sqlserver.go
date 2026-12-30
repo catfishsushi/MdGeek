@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -18,10 +19,15 @@ import (
 )
 
 type SQLServerProfile struct {
-	Host     string `json:"host"`
-	Port     int    `json:"port"`
-	Database string `json:"database"`
-	User     string `json:"user"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Variable    string `json:"variable"`
+	UseKeyring  bool   `json:"useKeyring"`
+	Host        string `json:"host"`
+	Port        int    `json:"port"`
+	Database    string `json:"database"`
+	User        string `json:"user"`
+	WindowsAuth bool   `json:"windowsAuth"`
 }
 
 var serverName = regexp.MustCompile(`^[a-zA-Z0-9_.-]+$`)
@@ -35,8 +41,22 @@ func (p SQLServerProfile) config(password string, trust bool) (msdsn.Config, err
 	if p.Port < 0 || p.Port > 65535 || (named && p.Port != 0) {
 		return config, errors.New("enter a port from 1 to 65535 or leave it blank for a named instance")
 	}
-	if strings.TrimSpace(p.Database) == "" || strings.TrimSpace(p.User) == "" || password == "" || strings.Contains(p.User, `\`) {
-		return config, errors.New("enter a database, SQL Server login and password")
+	if strings.TrimSpace(p.Database) == "" {
+		return config, errors.New("enter a database")
+	}
+	authenticator := ""
+	switch {
+	case p.WindowsAuth && runtime.GOOS == "windows":
+		authenticator = "winsspi"
+		p.User, password = "", ""
+	case p.WindowsAuth:
+		authenticator = "ntlm"
+		domain, user, _ := strings.Cut(p.User, `\`)
+		if strings.TrimSpace(domain) == "" || strings.TrimSpace(user) == "" || strings.Contains(user, `\`) || password == "" {
+			return config, errors.New(`enter a Windows login as DOMAIN\username and a password`)
+		}
+	case strings.TrimSpace(p.User) == "" || password == "" || strings.Contains(p.User, `\`):
+		return config, errors.New("enter a SQL Server login and password")
 	}
 	for _, v := range []string{instance, p.Database, p.User, password} {
 		if len(v) > 1024 || strings.ContainsRune(v, 0) {
@@ -52,6 +72,9 @@ func (p SQLServerProfile) config(password string, trust bool) (msdsn.Config, err
 		"database": {p.Database}, "app name": {"MdGeek"}, "encrypt": {"true"},
 		"TrustServerCertificate": {strconv.FormatBool(trust)}, "tlsmin": {"1.2"}, "protocol": {"tcp"},
 	}
+	if authenticator != "" {
+		params.Set("authenticator", authenticator)
+	}
 	u := url.URL{Scheme: "sqlserver", Host: host, Path: instance, RawQuery: params.Encode()}
 	// Keep credentials out of the URL, including any errors from parsing it.
 	config, err := msdsn.Parse(u.String())
@@ -64,7 +87,7 @@ func (p SQLServerProfile) config(password string, trust bool) (msdsn.Config, err
 
 // Test and Connect both check the requested database before changing the tab.
 // The frontend keeps only an opaque ID for the lifetime of a connected tab.
-func (a *App) ConnectSQLServer(p SQLServerProfile, password string, trust, testOnly bool) (string, error) {
+func (a *App) connectSQLServer(p SQLServerProfile, password string, trust, testOnly bool) (string, error) {
 	config, err := p.config(password, trust)
 	if err != nil {
 		return "", err
@@ -78,7 +101,10 @@ func (a *App) ConnectSQLServer(p SQLServerProfile, password string, trust, testO
 		if ctx.Err() != nil {
 			return "", errors.New("SQL Server connection timed out")
 		}
-		return "", errors.New(strings.ReplaceAll(err.Error(), password, "[hidden]"))
+		if config.Password != "" {
+			return "", errors.New(strings.ReplaceAll(err.Error(), config.Password, "[hidden]"))
+		}
+		return "", err
 	}
 	if testOnly {
 		return "", db.Close()

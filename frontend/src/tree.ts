@@ -27,6 +27,7 @@ const rulesFolder = { name: 'AI Rules', path: '', isDir: true };
 
 export class Tree {
   private roots: TreeItem[] = [];
+  private showRules = false;
   private favorites: TreeItem[] = [];
   private sections = new Map<string, { element: HTMLElement; expanded: Set<string> }>();
   private active: string | null = null;
@@ -47,7 +48,23 @@ export class Tree {
     return [...this.favorites, ...this.roots.filter((r) => !this.isFavorite(r.path))];
   }
 
+  get rulesVisible(): boolean {
+    return this.showRules;
+  }
+
+  async setRulesVisible(visible: boolean): Promise<void> {
+    await backend.setSetting('showRules', String(visible));
+    this.showRules = visible;
+    this.render();
+  }
+
   async restore(items: TreeItem[]): Promise<void> {
+    if (backend.listRuleFiles) {
+      this.showRules = (await backend.getSetting('showRules').catch((error) => {
+        this.onSaveError('Could not restore AI Rules setting: ' + error);
+        return '';
+      })) !== 'false';
+    }
     const favorites = await backend.rememberedItems('favorites').catch((error) => {
       this.onSaveError('Could not restore favorites: ' + error);
       return [];
@@ -106,7 +123,7 @@ export class Tree {
     const r = this.listed;
     this.chrome.close.disabled = !this.roots.some((item) => !this.isFavorite(item.path));
     const { sidebar, title, where } = this.chrome;
-    sidebar.classList.toggle('has-items', r.length > 0 || !!backend.listRuleFiles);
+    sidebar.classList.toggle('has-items', r.length > 0 || this.showRules);
     title.textContent =
       r.length === 0 ? 'No folder open' : r.length === 1 ? basename(r[0].path) || r[0].path : `${r.length} items`;
     title.title = r.map((x) => x.path).join('\n');
@@ -136,7 +153,7 @@ export class Tree {
 
   // Reuse existing sections when adding or favoriting an item so other trees stay in place.
   private render(refresh = false): void {
-    const listed = backend.listRuleFiles ? [rulesFolder, ...this.listed] : this.listed;
+    const listed = this.showRules ? [rulesFolder, ...this.listed] : this.listed;
     this.container.querySelector('.side-empty')?.remove();
     for (const [path, section] of this.sections) {
       if (!listed.some((item) => item.path === path)) {

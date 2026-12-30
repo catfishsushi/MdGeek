@@ -62,10 +62,11 @@
   overflow-wrap: anywhere;
 }
 
-.sql-connect { height: fit-content; width: min(460px, 96vw); font-size: 14px; }
+.sql-connect { height: fit-content; width: min(510px, 96vw); font-size: 14px; }
 .sql-connect fieldset { display: grid; gap: 10px; min-width: 0; border: none; margin: 0; padding: 0; }
 .sql-connect .sql-saved, .sql-connect label.sql-check { display: flex; align-items: center; gap: 8px; }
-.sql-connect label { grid-template-columns: 7em minmax(0, 1fr); }
+.sql-connect label[hidden], .sql-connect label.sql-check[hidden] { display: none; }
+.sql-connect label { grid-template-columns: 8em minmax(0, 1fr); }
 .sql-connect input[type=checkbox] { width: auto; }
 .sql-connect :is(input:not([type=checkbox]), select) {
   font: inherit;

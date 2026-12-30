@@ -14,6 +14,7 @@ type terminalSession struct {
 	stop            func()
 	wait            func()
 	assistantActive func() bool
+	conversation    func(string) Conversation
 	output          chan []byte
 	done            chan struct{}
 }
@@ -37,14 +38,14 @@ func (a *App) TerminalWindowsBuild() uint32 { return windowsBuild }
 
 func (a *App) TerminalAvailable() bool { return runtime.GOOS == "linux" || runtime.GOOS == "windows" }
 
-func (a *App) StartTerminal(dir string, cols, rows uint16) (int, error) {
+func (a *App) StartTerminal(dir string, cols, rows uint16, resume string) (int, error) {
 	sessions := &a.terminals
 	sessions.mu.Lock()
 	defer sessions.mu.Unlock()
 	if sessions.closing {
 		return 0, errors.New("MdGeek is closing")
 	}
-	session, err := startTerminal(dir, cols, rows)
+	session, err := startTerminal(dir, cols, rows, resume)
 	if err != nil {
 		return 0, err
 	}
@@ -155,4 +156,16 @@ func (a *App) closeTerminals() {
 	for _, session := range sessions {
 		session.shutdown()
 	}
+}
+
+type Conversation struct {
+	Resume string `json:"resume"`
+	Dir    string `json:"dir"`
+}
+
+func (a *App) TerminalConversation(id int, title string) Conversation {
+	if session := a.terminal(id); session != nil && session.conversation != nil {
+		return session.conversation(title)
+	}
+	return Conversation{}
 }

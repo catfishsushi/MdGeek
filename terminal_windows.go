@@ -32,7 +32,7 @@ func (p consolePipes) Close() error {
 	return nil
 }
 
-func startTerminal(dir string, cols, rows uint16) (*terminalSession, error) {
+func startTerminal(dir string, cols, rows uint16, resume string) (*terminalSession, error) {
 	if windowsBuild < 17763 {
 		return nil, errors.New("the terminal requires Windows 10 version 1809 or later")
 	}

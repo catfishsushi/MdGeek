@@ -36,7 +36,7 @@ export const wailsBackend: Backend = {
   pickFolder: () => Go.PickFolder(),
   getDefaultFolder: () => Go.GetSetting('defaultFolder'),
   setDefaultFolder: (path) => Go.SetSetting('defaultFolder', path),
-  newFile: (near) => Go.NewFile(near),
+  newFile: (near, kind) => Go.NewFile(near, kind),
   saveExport: (name, content) => Go.SaveExport(name, content),
   openLink: (target) => Go.OpenLink(target),
   async copyText(text) {

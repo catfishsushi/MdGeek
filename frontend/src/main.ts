@@ -1,3 +1,4 @@
+import { setupDictation } from './dictation';
 // Fonts are bundled so the app works offline (and its security policy only allows its own fonts).
 import '@fontsource-variable/geist/wght.css';
 import '@fontsource-variable/geist-mono/wght.css';
@@ -23,13 +24,15 @@ import { basename, dirname, docKind, isEditablePath, resolveLink } from './paths
 import { createHtmlEditor, printHtml, DOC_ZOOM_EVENT } from './html-editor';
 import { documentCss, renderPrintable, renderStandalone } from './render';
 import { Tree, TreeItem } from './tree';
+import { createChat } from './chat';
+import { moveRootTab, saveLayout, restoreLayout } from './tab-session';
 import type { SqlTab } from './sql';
 import type { TerminalTab } from './terminal';
 
 type View = 'wysiwyg' | 'source';
 type ThemeSetting = 'light' | 'dark' | 'retro' | 'scifi' | 'fantasy' | 'neutral' | 'dusk';
 
-interface Tab {
+export interface Tab {
   path: string;
   content: string; // what the editor currently holds
   savedContent: string; // what we last wrote to or read from disk
@@ -54,9 +57,9 @@ interface Split {
 }
 
 type ToolTab = TerminalTab | SqlTab;
-type Entry = Tab | Split | ToolTab;
+export type Entry = Tab | Split | ToolTab;
 
-interface TabGroup {
+export interface TabGroup {
   name: string;
   lastActive: Entry;
   button: HTMLButtonElement;
@@ -99,6 +102,7 @@ const emptyEl = $('empty');
 const toastEl = $('toast');
 const modalEl = $('modal');
 const isWeb = import.meta.env.MODE === 'web';
+const chat = isWeb ? undefined : createChat($('app'));
 
 function makePane(): Pane {
   const el = $<HTMLTemplateElement>('pane-tpl').content.firstElementChild!.cloneNode(true) as HTMLElement;
@@ -161,11 +165,7 @@ function makePane(): Pane {
     crumb.classList.add('copy');
     const copy = () => {
       const tab = pane.active;
-      if (tab)
-        backend.copyText(tab.path).then(
-          () => toast('Copied the full path'),
-          (e) => toast('Could not copy the path: ' + e),
-        );
+      if (tab) copyPath(tab.path);
     };
     crumb.addEventListener('click', copy);
     crumb.addEventListener('keydown', (e) => {
@@ -519,6 +519,9 @@ const SPLIT_SVG =
 const FOLDER_SVG =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 
+let layoutReady = false;
+let lastLayout = '';
+let layoutWrite = Promise.resolve();
 const tabColors = new WeakMap<Entry, string>();
 const documentTabColor = '#168bff';
 
@@ -530,11 +533,25 @@ function applyTabColor(element: HTMLElement, entry: Entry): void {
   element.style.setProperty('--tab-color', color);
 }
 
+function rememberLayout(): Promise<void> {
+  if (!layoutReady) return layoutWrite;
+  const value = saveLayout({ entries, current, tabGroups, tabColors });
+  if (value !== lastLayout) {
+    lastLayout = value;
+    layoutWrite = layoutWrite.then(() => backend.setSetting('tabSession', value)).catch(error => {
+      if (lastLayout === value) lastLayout = '';
+      toast('Could not save open tabs. ' + error);
+    });
+  }
+  return layoutWrite;
+}
+
 /** The tab bar shows documents, split pairs, and desktop tools. */
 function renderTabs(): void {
   for (const pane of panes) renderStatus(pane);
   const activeGroup = current ? tabGroups.get(current) : undefined;
   if (activeGroup && current) activeGroup.lastActive = current;
+  void rememberLayout();
   const groups = openGroups();
   const groupButtons = new Set([...groups].map((group) => group.button));
   for (const button of tabsEl.querySelectorAll('.tab-group')) {
@@ -552,6 +569,7 @@ function renderTabs(): void {
     const group = tabGroups.get(entry);
     if (group && groups.delete(group)) {
       group.label.data = group.name;
+      group.button.classList.toggle('active', group === activeGroup);
       group.button.setAttribute('aria-expanded', String(group === activeGroup));
       placeTab(tabsEl, group.button, topIndex++);
     }
@@ -621,7 +639,8 @@ function fileParts(tab: Tab): HTMLElement[] {
   return parts;
 }
 
-let draggedTab: Entry | undefined;
+type DragItem = Entry | TabGroup;
+let draggedTab: DragItem | undefined;
 let dropTarget: HTMLElement | undefined;
 let groupTimer: number | undefined;
 
@@ -651,7 +670,6 @@ function entryElement(entry: Entry): HTMLElement {
   const el = document.createElement('div');
   el.className = 'tab' + (entry === current ? ' active' : '');
   el.tabIndex = isTerminal(entry) ? -1 : 0;
-  el.draggable = true;
   el.dataset.entry = entryKey(entry);
   applyTabColor(el, entry);
   el.addEventListener('contextmenu', (event) => showTabMenu(event, entry, el));
@@ -746,21 +764,29 @@ function entryElement(entry: Entry): HTMLElement {
     });
   }
 
+  enableTabDrag(el, entry);
+  return el;
+}
+
+function enableTabDrag(el: HTMLElement, entry: DragItem): void {
+  const parent = (item: DragItem) => 'lastActive' in item ? undefined : tabGroups.get(item);
+  const canDrop = (from: DragItem) => from !== entry && parent(from) === parent(entry);
+  el.draggable = true;
   el.addEventListener('dragstart', (event) => {
     draggedTab = entry;
-    event.dataTransfer?.setData('text/mdgeek-tab', entryKey(entry));
+    event.dataTransfer?.setData('text/mdgeek-tab', 'lastActive' in entry ? entry.name : entryKey(entry));
   });
   el.addEventListener('dragend', endTabDrag);
 
   // Moving between the label and close button should keep the same hover timer.
   function hoverTab(event: DragEvent): void {
-    if (!draggedTab || draggedTab === entry || tabGroups.get(draggedTab) !== tabGroups.get(entry)) return;
+    if (!draggedTab || !canDrop(draggedTab)) return;
     event.preventDefault();
     if (dropTarget === el) return;
     clearTabHover();
     dropTarget = el;
     el.classList.add('drag-over');
-    if (!tabGroups.has(entry)) {
+    if (!('lastActive' in draggedTab) && !('lastActive' in entry) && !tabGroups.has(entry)) {
       groupTimer = window.setTimeout(() => el.classList.add('group-ready'), 1000);
     }
   }
@@ -773,15 +799,20 @@ function entryElement(entry: Entry): HTMLElement {
     const from = draggedTab;
     const ready = dropTarget === el && el.classList.contains('group-ready');
     endTabDrag();
-    if (!from || from === entry || !entries.includes(from) || tabGroups.get(from) !== tabGroups.get(entry)) return;
+    if (!from || !canDrop(from)) return;
     event.preventDefault();
+    if ('lastActive' in from || 'lastActive' in entry) {
+      entries = moveRootTab(entries, tabGroups, from, entry);
+      renderTabs();
+      return;
+    }
+    if (!entries.includes(from) || !entries.includes(entry)) return;
     // Place the dragged tab beside the target so the group appears at the drop position.
     entries.splice(entries.indexOf(from), 1);
     entries.splice(entries.indexOf(entry), 0, from);
     if (ready && !tabGroups.has(from) && !tabGroups.has(entry)) groupRootTabs(from, entry);
     else renderTabs();
   });
-  return el;
 }
 
 function renderBanner(pane: Pane): void {
@@ -839,6 +870,7 @@ function renderChrome(): void {
   emptyEl.hidden = any;
   const tool = current && isTool(current) ? current : null;
   panesEl.hidden = !current || !!tool;
+  $('btn-dictate').hidden = !tool || !isTerminal(tool) || !navigator.userAgent.includes('Linux');
   $('terminal-screens').hidden = !tool || !isTerminal(tool);
   for (const entry of entries) if (isTool(entry)) entry.show(entry === tool);
   panesEl.classList.toggle('split', isSplit());
@@ -875,6 +907,21 @@ function renderFocus(): void {
     b.toggleAttribute('disabled', !active);
   });
   const title = active ? basename(active.path) : current && isTool(current) ? (isTerminal(current) ? terminalTitle(current) : current.title) : '';
+  const sql = current && isTool(current) && !isTerminal(current) ? current : null;
+  chat?.show(active ? { tab: active, title, kind: kindOf(active), text: () => active.content,
+    async review(source, next) {
+      if (!modalEl.hidden || active.content !== source || active.conflict) return 'stale';
+      const result = await showDiff(modalEl, title, source, next, true);
+      if (result !== 'theirs') return 'cancel';
+      if (focused.active !== active || focused.shown !== active || kindOf(active) !== 'markdown'
+          || active.content !== source || active.conflict || !focused.editor
+          || focused.halves.some(editor => editor.hasPendingEdit?.())) return 'stale';
+      for (const editor of focused.halves) editor.setText(next, editor === focused.editor);
+      onEdit(active, next);
+      return 'applied';
+    },
+  }
+    : sql ? { tab: sql, title, kind: 'sql', text: sql.queryText } : undefined);
   document.title = title ? title + ' - MdGeek' : 'MdGeek';
   tree.setActive(active?.path ?? null);
 }
@@ -1111,6 +1158,19 @@ function isTerminalKey(event: KeyboardEvent): boolean {
   return event.target instanceof Element && !!event.target.closest('.terminal-screen');
 }
 
+function terminalStartDir(group?: TabGroup): string {
+  if (group) {
+    let first: TerminalTab | undefined;
+    for (const entry of entries) {
+      if (!isTerminal(entry) || tabGroups.get(entry) !== group) continue;
+      if (!first || entry.terminalNumber < first.terminalNumber) first = entry;
+    }
+    if (first) return first.startDir;
+  }
+  const path = focused.active?.path || lastWorkPath;
+  return path ? dirname(path) : '';
+}
+
 function addToolTab(tab: ToolTab, group?: TabGroup): void {
   if (group && openGroups().has(group)) tabGroups.set(tab, group);
   entries.push(tab);
@@ -1122,6 +1182,7 @@ function closeTool(tab: ToolTab): void {
   if (index < 0) return;
   entries.splice(index, 1);
   if (isTerminal(tab)) terminalButtons.get(tab)?.remove();
+  chat?.discard(tab);
   tab.close();
   if (current === tab) current = entries[Math.min(index, entries.length - 1)] ?? null;
   refresh();
@@ -1170,6 +1231,7 @@ function renameTerminal(tab: TerminalTab): void {
     name.hidden = false;
     element.draggable = true;
     tab.name = input.value.trim();
+    void rememberLayout();
     // Rebuilding all tabs here would remove the tab the user just pressed.
     renderTerminalTab(element, tab);
     if (tab === current) renderFocus();
@@ -1225,13 +1287,14 @@ let groupChoices: TabGroup[] = [];
 function makeTabGroup(name: string, entry: Entry): TabGroup {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'tab-group';
+  button.className = 'tab tab-group';
   button.title = 'Right-click or press Shift+F10 to edit the group';
   button.setAttribute('aria-controls', groupTabsEl.id);
   button.innerHTML = FOLDER_SVG;
   const label = document.createTextNode(name);
   button.append(label);
   const group = { name, lastActive: entry, button, label };
+  enableTabDrag(button, group);
   button.addEventListener('click', () => {
     if (current && tabGroups.get(current) === group) return;
     const last = entries.includes(group.lastActive) && tabGroups.get(group.lastActive) === group
@@ -1348,6 +1411,7 @@ tabColorDialog.addEventListener('close', () => {
   if (tabColorDialog.returnValue === 'apply') tabColors.set(target.entry, tabColorInput.value);
   else if (tabColorDialog.returnValue === 'reset') tabColors.delete(target.entry);
   else return;
+  void rememberLayout();
   if (target.element.isConnected) applyTabColor(target.element, target.entry);
   else renderTabs();
 });
@@ -1381,12 +1445,12 @@ function rememberWorkPath(path: string): void {
   backend.setSetting('lastWorkPath', path).catch(() => {});
 }
 
-async function newFile(): Promise<void> {
+async function newFile(kind: 'md' | 'html' | '' = ''): Promise<void> {
   // The file in use now, else the last one remembered, else the folder listed in the Explorer pane.
   const near = focused.active?.path || lastWorkPath || tree.firstFolder() || '';
   let path: string;
   try {
-    path = await backend.newFile(near);
+    path = await backend.newFile(near, kind);
   } catch (e) {
     toast('Could not create the file: ' + e);
     return;
@@ -1509,7 +1573,7 @@ function dropdown(btn: HTMLButtonElement, menu: HTMLElement, fill?: () => Promis
   // Bumped on every open and close, so a slow fill that finishes after the menu was closed is dropped.
   let token = 0;
   const items = () =>
-    Array.from(menu.querySelectorAll<HTMLElement>('.opt')).filter((o) => !(o as HTMLButtonElement).disabled);
+    Array.from(menu.querySelectorAll<HTMLElement>('.opt')).filter((o) => !o.hidden && !(o as HTMLButtonElement).disabled);
   const close = (refocus: boolean) => {
     token++;
     if (menu.hidden) return;
@@ -1790,10 +1854,10 @@ function switchView(view: View): void {
 // ---------- opening files ----------
 
 /** Reads a file into a new tab, not yet in the tab bar. Returns null (after saying why) if it can't be read. */
-async function loadTab(path: string): Promise<Tab | null> {
+async function loadTab(path: string, recent = true): Promise<Tab | null> {
   try {
     const data = await backend.readFile(path);
-    noteRecent(path);
+    if (recent) noteRecent(path);
     return {
       path,
       content: data.content,
@@ -1911,6 +1975,7 @@ async function closeTab(tab: Tab): Promise<void> {
   if (tab.saveTimer !== null) window.clearTimeout(tab.saveTimer);
   const entry = entryOf(tab);
   if (!entry) return; // already closed while it was saving
+  chat?.discard(tab);
   const i = entries.indexOf(entry);
   if (isSplitEntry(entry)) {
     const other = entry.left === tab ? entry.right : entry.left;
@@ -2049,7 +2114,7 @@ window.setInterval(() => void pollDisk(), POLL_MS);
 window.addEventListener('focus', () => void pollDisk());
 
 async function flushAll(): Promise<void> {
-  await Promise.all(allTabs().map((t) => saveNow(t)));
+  await Promise.all([rememberLayout(), ...allTabs().map((t) => saveNow(t))]);
 }
 window.addEventListener('blur', () => void flushAll());
 
@@ -2127,6 +2192,9 @@ const settings = $<HTMLDialogElement>('settings');
 const settingsError = $('settings-error');
 const saveSettings = $<HTMLButtonElement>('save-settings');
 const clearDefault = $<HTMLButtonElement>('clear-default');
+const showRules = $<HTMLInputElement>('show-rules');
+$('rules-option').hidden = !backend.listRuleFiles;
+let savedFolder = '';
 let pendingFolder = '';
 
 function displayFolder(path: string): void {
@@ -2138,7 +2206,9 @@ function displayFolder(path: string): void {
 
 $('btn-settings').addEventListener('click', async () => {
   try {
-    displayFolder(await backend.getDefaultFolder());
+    savedFolder = await backend.getDefaultFolder();
+    displayFolder(savedFolder);
+    showRules.checked = tree.rulesVisible;
     settings.showModal();
   } catch (error) {
     toast('Could not open settings: ' + error);
@@ -2158,7 +2228,13 @@ settings.addEventListener('submit', async (event) => {
   event.preventDefault();
   saveSettings.disabled = true;
   try {
-    await backend.setDefaultFolder(pendingFolder);
+    if (pendingFolder !== savedFolder) {
+      await backend.setDefaultFolder(pendingFolder);
+      savedFolder = pendingFolder;
+    }
+    if (backend.listRuleFiles && showRules.checked !== tree.rulesVisible) {
+      await tree.setRulesVisible(showRules.checked);
+    }
     settings.close();
   } catch (error) {
     settingsError.textContent = 'Could not save settings: ' + error;
@@ -2209,6 +2285,7 @@ document.querySelectorAll<HTMLElement>('#view-toggle button').forEach((b) =>
 window.addEventListener(
   'keydown',
   (e) => {
+    if (e.target instanceof Element && e.target.closest('#page-chat')) return;
     if (e.target instanceof HTMLInputElement && e.target.classList.contains('terminal-tab-edit')) return;
     if (e.key === 'F2' && current && isTerminal(current) && !document.querySelector('dialog[open]')) {
       e.preventDefault();
@@ -2390,6 +2467,13 @@ const tree = new Tree(
 
 let createFolderTerminal: ((dir: string) => void) | undefined;
 
+function copyPath(path: string): void {
+  backend.copyText(path).then(
+    () => toast('Copied the full path'),
+    (e) => toast('Could not copy the path: ' + e),
+  );
+}
+
 function setupTreeMenu(): void {
   const menu = $('folder-menu');
   const favorite = $('btn-tree-favorite');
@@ -2431,6 +2515,11 @@ function setupTreeMenu(): void {
   favorite.addEventListener('click', () => {
     menu.hidden = true;
     tree.toggleFavorite(item);
+    trigger?.focus({ preventScroll: true });
+  });
+  $('btn-tree-copy-path').addEventListener('click', () => {
+    menu.hidden = true;
+    copyPath(item.path);
     trigger?.focus({ preventScroll: true });
   });
   terminal.addEventListener('click', async () => {
@@ -2553,6 +2642,44 @@ checkBtn.addEventListener('click', async () => {
   }
 });
 
+let makeTerminal: ((dir: string, resume?: string) => TerminalTab) | undefined;
+let terminalReady: Promise<void> = Promise.resolve();
+
+async function makeSqlTab(): Promise<SqlTab> {
+  const { createSqlTab } = await import('./sql');
+  return createSqlTab($('content'), sourceLook(), stackDivider, renderTabs);
+}
+
+async function restoreTabs(): Promise<void> {
+  try {
+    const value = await backend.getSetting('tabSession');
+    await terminalReady;
+    const layout = await restoreLayout(value, {
+      file: path => loadTab(path, false),
+      terminal: (dir, resume) => makeTerminal?.(dir, resume) ?? null,
+      sql: makeSqlTab,
+      group: makeTabGroup,
+      report: toast,
+    });
+    // Keep any tabs opened while startup was reading the files.
+    const opened = new Set(allTabs().map(tab => tab.path));
+    for (const entry of layout.entries) {
+      if (filesOf(entry).some(tab => opened.has(tab.path))) continue;
+      const group = layout.tabGroups.get(entry);
+      if (group) tabGroups.set(entry, group);
+      const color = layout.tabColors.get(entry);
+      if (color) tabColors.set(entry, color);
+      entries.push(entry);
+    }
+    current ??= layout.current;
+    lastLayout = value || '[]';
+    if (current) refresh();
+  } catch (error) {
+    toast('Could not restore open tabs. ' + error);
+  }
+  layoutReady = true;
+}
+
 applyTheme(false);
 renderChrome();
 void loadSavedTheme()
@@ -2576,38 +2703,44 @@ void loadSavedTheme()
       }
     }
     await tree.restore(items);
+    if (!isWeb) await restoreTabs();
     await openPaths(paths);
   });
 
 if (import.meta.env.MODE !== 'web') {
   $('app').classList.add('desktop-enabled');
   $('desktop-actions').hidden = false;
+  dropdown($<HTMLButtonElement>('new-btn'), $('new-menu'));
+  $('btn-new-html').addEventListener('click', () => void newFile('html'));
+  $('btn-new-md').addEventListener('click', () => void newFile('md'));
   $('btn-new-sql').addEventListener('click', async () => {
     try {
       const group = current ? tabGroups.get(current) : undefined;
-      const { createSqlTab } = await import('./sql');
-      const tab = createSqlTab($('content'), sourceLook(), stackDivider, renderTabs);
-      addToolTab(tab, group);
+      addToolTab(await makeSqlTab(), group);
     } catch (error) {
       toast('Could not open the SQL editor. ' + error);
     }
   });
-  void import('./terminal').then(({ terminalTools }) => terminalTools($('terminal-screens'), $('content'), toast))
+  terminalReady = import('./terminal').then(({ terminalTools }) => terminalTools($('terminal-screens'), $('content'), toast))
     .then((tools) => {
       if (!tools) return;
       const open = $('btn-new-terminal');
+      setupDictation($<HTMLButtonElement>('btn-dictate'), () => {
+        const tab = current;
+        if (tab && isTerminal(tab)) return text => tab.insertDictation(text);
+        return undefined;
+      });
       const style = $('btn-terminal-style');
       open.hidden = style.hidden = false;
-      const createTerminal = (dir: string, group?: TabGroup) => {
-        const tab = tools.create(dir, (changedTab) => {
-          const button = terminalButtons.get(changedTab);
-          if (button) applyTabColor(button, changedTab);
-        });
-        addToolTab(tab, group);
-      };
+      const build = makeTerminal = (dir: string, resume?: string) => tools.create(dir, (changedTab) => {
+        const button = terminalButtons.get(changedTab);
+        if (button) applyTabColor(button, changedTab);
+        void rememberLayout();
+      }, resume);
+      const createTerminal = (dir: string, group?: TabGroup) => addToolTab(build(dir), group);
       open.addEventListener('click', () => {
-        const path = focused.active?.path || lastWorkPath;
-        createTerminal(path ? dirname(path) : '', current ? tabGroups.get(current) : undefined);
+        const group = current ? tabGroups.get(current) : undefined;
+        createTerminal(terminalStartDir(group), group);
       });
       createFolderTerminal = createTerminal;
       style.addEventListener('click', tools.style);

@@ -41,10 +41,11 @@ export interface EditorHandle {
   selectMatch(i: number): void;
   /**
    * Replaces the text with an edit made somewhere else (the other half of a split view). Only the part
-   * that changed is redrawn, so the place on screen stays put. Doesn't call onChange, and isn't added
-   * to this editor's undo history.
+   * that changed is redrawn, so the place on screen stays put. Doesn't call onChange, and only records undo
+   * history when requested.
    */
-  setText(text: string): void;
+  setText(text: string, recordUndo?: boolean): void;
+  hasPendingEdit?(): boolean;
 }
 
 /** The languages a code block can be tagged with, for colouring and the code block's language list. */
@@ -237,13 +238,13 @@ export function createSourceEditor(
       const m = matches[i];
       if (m) view.dispatch({ selection: { anchor: m[0], head: m[1] } });
     },
-    setText: (next) => {
+    setText: (next, recordUndo = false) => {
       const old = view.state.doc.toString();
       if (next === old) return;
       const { from, toA, toB } = changedRange(old, next);
       view.dispatch({
         changes: { from, to: toA, insert: next.slice(from, toB) },
-        annotations: [fromOutside.of(true), Transaction.addToHistory.of(false)],
+        annotations: [fromOutside.of(true), Transaction.addToHistory.of(recordUndo)],
       });
     },
   };
@@ -553,8 +554,10 @@ export async function createWysiwygEditor(
   // What the editor writes just after setText. The editor reports changes a moment late, so this is
   // how that report of setText's own change is recognised and dropped.
   let echo: string | null = null;
+  let lastReported = '';
   crepe.on((listener) => {
     listener.markdownUpdated((_ctx, md, prev) => {
+      lastReported = md;
       if (md === echo) {
         echo = null;
         return;
@@ -629,7 +632,7 @@ export async function createWysiwygEditor(
   });
 
   await crepe.create();
-  written = crepe.getMarkdown();
+  lastReported = written = crepe.getMarkdown();
   labelTopBar(parent);
   watchLinks(parent, onLink);
 
@@ -700,7 +703,8 @@ export async function createWysiwygEditor(
       const view = crepe.editor.ctx.get(editorViewCtx);
       view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, ...at)));
     },
-    setText: (next) => {
+    hasPendingEdit: () => crepe.getMarkdown() !== lastReported,
+    setText: (next, recordUndo = false) => {
       if (written === null || next === fileText) return;
       const ctx = crepe.editor.ctx;
       const view = ctx.get(editorViewCtx);
@@ -718,12 +722,12 @@ export async function createWysiwygEditor(
           endB += overlap;
         }
         const top = parent.scrollTop;
-        view.dispatch(view.state.tr.replace(start, endA, doc.slice(start, endB)).setMeta('addToHistory', false));
+        view.dispatch(view.state.tr.replace(start, endA, doc.slice(start, endB)).setMeta('addToHistory', recordUndo));
         parent.scrollTop = top;
       }
       // From now on, edits here are merged into the new text.
       text = fileText = next;
-      written = echo = crepe.getMarkdown();
+      lastReported = written = echo = crepe.getMarkdown();
     },
     // Through the editor rather than the page element: a plain focus() put the cursor at the start and
     // scrolled there, losing the place kept when switching views.

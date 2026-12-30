@@ -55,3 +55,10 @@ if [[ $(type -t cd) == builtin ]]; then
         fi
     }
 fi
+
+# Give MdGeek the thread ID through xterm's title event. Keep custom launchers intact.
+if [[ $(type -t codex) == file ]]; then
+    function codex {
+        command codex -c 'tui.terminal_title=["thread-id"]' "$@"
+    }
+fi

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="261 1 270 448">
+  <!-- At 64px tall, 7 SVG units equal one pixel. -->
+  <g fill="none" stroke="#24ff4a" stroke-width="10" stroke-linecap="round" stroke-dasharray="0 28">
+    <defs>
+      <g id="eye">
+        <ellipse rx="50" ry="40" fill="#000" stroke="none"/>
+        <ellipse rx="40" ry="31" stroke-dasharray="0 28"/>
+        <circle cx="-9" cy="-7" r="5" fill="#24ff4a" stroke="none"/>
+      </g>
+    </defs>
+    <path
+    d="M361 215V225C361 291 364 342 402 342C426 342 435 321 432 291
+       C428 233 430 159 445 79C452 44 430 24 400 24
+       C360 24 348 55 341 101C328 187 336 344 366 398
+       C380 423 398 432 423 427C487 413 464 329 463 277
+       C463 250 471 227 479 212"/>
+    <path d="M296 93Q328 67 367 76 M442 96Q477 96 499 133"/>
+    <use href="#eye" x="328" y="138"/>
+    <use href="#eye" x="444" y="160"/>
+  </g>
+</svg>

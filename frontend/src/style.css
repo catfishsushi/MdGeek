@@ -690,7 +690,7 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 #content .tabs:empty { display: none; }
 #content #group-tabs { padding-inline-start: 24px; }
 #tab-group-dialog label[hidden], #btn-ungroup[hidden] { display: none; }
-.tab, .tab-group {
+.tab {
   position: relative;
   height: 34px;
   display: flex;
@@ -709,14 +709,11 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 }
 .tab-group {
   flex: none;
-  border-color: var(--line);
-  background: var(--btn);
-  color: var(--ink);
+  padding-inline-end: 12px;
+  background: transparent;
 }
 .tab-group svg { flex: none; width: 15px; height: 15px; margin-inline-start: -2px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-.tab-group:hover { background: var(--btnh); }
-.tab-group[aria-expanded="true"] { border-color: var(--acc); color: var(--acc); }
-.tab:hover { color: var(--ink); }
+.tab:hover { color: var(--ink); background: transparent; }
 .tab.active { color: var(--ink); background: var(--panel); border-color: var(--line); box-shadow: inset 0 2px 0 var(--acc); }
 .tab.custom-color::after { content: ''; position: absolute; inset: 0 2px auto; height: 3px; border-radius: 3px; background: var(--tab-color); pointer-events: none; }
 .tab.drag-over { outline: 2px dashed var(--acc); outline-offset: -2px; }
@@ -970,11 +967,11 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 .th-retro body { background: var(--scan), linear-gradient(#000008, #0B0F4A 70%, #1A1060) fixed; }
 
 /* Labels keep the pixel face, with the hard drop shadow of the era. */
-.th-retro :is(.bname, .btn, .seg-b, .exp .lbl, .exp button, .sel .k, .sel .v, .menu-h, .opt, .eyebrow, .tab, .tab-group, .dialog-head, #content .banner button, .dialog button) {
+.th-retro :is(.bname, .btn, .seg-b, .exp .lbl, .exp button, .sel .k, .sel .v, .menu-h, .opt, .eyebrow, .tab, .dialog-head, #content .banner button, .dialog button) {
   font-family: var(--disp);
   letter-spacing: .03em;
 }
-.th-retro :is(.btn, .seg-b, .exp button, .sel .v, .tab, .tab-group, .opt, .dialog button) { text-shadow: 1px 1px 0 #000; }
+.th-retro :is(.btn, .seg-b, .exp button, .sel .v, .tab, .opt, .dialog button) { text-shadow: 1px 1px 0 #000; }
 .th-retro .btn.pri { text-shadow: none; }
 
 /* Square-ish corners everywhere. */
@@ -1185,7 +1182,7 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 .th-scifi #content > * { position: relative; }
 
 .th-scifi #content .tabs { background: rgba(4, 11, 18, .85); }
-.th-scifi :is(.tab, .tab-group) { border-radius: 0; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; font-weight: 600; }
+.th-scifi .tab { border-radius: 0; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; font-weight: 600; }
 .th-scifi .tab.active { background: rgba(4, 11, 18, .78); border-color: rgba(63, 208, 240, .35); text-shadow: 0 0 10px rgba(63, 208, 240, .6); }
 .th-scifi .tab .close { border-radius: 0; letter-spacing: 0; }
 
@@ -1245,11 +1242,11 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 .th-fantasy body { background: var(--grain), radial-gradient(ellipse at center, #EEDDB4 40%, #D9C08C 100%) fixed; }
 
 /* Labels in carved capitals. */
-.th-fantasy :is(.bname, .btn, .seg-b, .exp .lbl, .exp button, .sel .k, .sel .v, .menu-h, .opt, .eyebrow, .tab, .tab-group, .dialog-head, .drop h2) {
+.th-fantasy :is(.bname, .btn, .seg-b, .exp .lbl, .exp button, .sel .k, .sel .v, .menu-h, .opt, .eyebrow, .tab, .dialog-head, .drop h2) {
   font-family: var(--disp);
   letter-spacing: .06em;
 }
-.th-fantasy :is(.btn, .seg-b, .exp .lbl, .exp button, .sel .k, .sel .v, .opt, .tab, .tab-group) { font-size: 13px; font-weight: 600; }
+.th-fantasy :is(.btn, .seg-b, .exp .lbl, .exp button, .sel .k, .sel .v, .opt, .tab) { font-size: 13px; font-weight: 600; }
 .th-fantasy :is(button, .btn, .seg, .seg-b, .exp, .sel, .menu, .opt, .sw, .ib, .node, .tab, .side-empty, .drop, .dialog, #toast) { border-radius: 3px; }
 
 /* Toolbar: dark leather with a gold double rule, like a book's tooled spine. Its controls re-point the
@@ -1621,6 +1618,17 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
   padding: 5px 8px;
 }
 #desktop-actions .btn { height: 30px; }
+.new-actions { position: relative; }
+#new-btn::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+#new-menu { left: auto; right: 0; width: 152px; z-index: 35; }
+#new-menu .opt[hidden] { display: none; }
 #desktop-actions[hidden], #desktop-actions .btn[hidden], #terminal-screens[hidden], .terminal-screen[hidden] {
   display: none;
 }
@@ -1632,16 +1640,19 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 }
 .terminal-screen { position: absolute; inset: 0; overflow: hidden; }
 .terminal-screen .xterm { height: 100%; padding: 8px; }
+.tab.tab-group,
+.terminal-tab :is(.terminal-tab-name, .terminal-tab-edit) {
+  font-family: var(--terminal-tab-font, sans-serif);
+  font-size: var(--terminal-tab-size, 15px);
+  font-weight: var(--terminal-tab-weight, 700);
+  font-style: var(--terminal-tab-style, normal);
+}
 .terminal-tab :is(.terminal-tab-name, .terminal-tab-edit) {
   appearance: none;
   padding: 0;
   border: 0;
   background: none;
   color: inherit;
-  font-family: var(--terminal-tab-font, sans-serif);
-  font-size: var(--terminal-tab-size, 15px);
-  font-weight: var(--terminal-tab-weight, 700);
-  font-style: var(--terminal-tab-style, normal);
   cursor: pointer;
   white-space: nowrap;
   max-width: 28ch;
@@ -1671,6 +1682,9 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 .compact-dialog::backdrop { background: #0008; }
 .compact-dialog h2 { margin: 0 0 16px; font-size: 1.15rem; }
 #settings { width: 420px; }
+#rules-option:not([hidden]) { display: flex; gap: 8px; margin-top: 16px; cursor: pointer; }
+#rules-option[hidden] { display: none; }
+#show-rules { width: 16px; height: 16px; margin: 0; accent-color: var(--acc); }
 #settings p { margin: 6px 0 12px; color: var(--ink2); }
 #default-folder { display: block; padding: 10px; margin-bottom: 10px; border: 1px solid var(--btnline); border-radius: 6px; overflow-wrap: anywhere; user-select: text; }
 #settings-error:empty { display: none; }
@@ -1725,3 +1739,18 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 .context-menu .opt { background: transparent; border: 0; }
 .context-menu .opt:is(:hover, :focus-visible) { background: var(--hover); }
 .context-menu .opt[hidden] { display: none; }
+
+dialog.dictation { width: min(480px, 90vw); }
+.dictation textarea {
+  margin-top: 12px;
+  padding: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  border: 1px solid var(--btnline);
+  border-radius: 6px;
+  resize: vertical;
+  user-select: text;
+}
+.dictation [hidden], #page-chat .dictate[hidden] { display: none; }
+#btn-dictate svg, .dictate svg { vertical-align: middle; }
