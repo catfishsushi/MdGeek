@@ -23,11 +23,11 @@ func TestTerminalSessions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	first, err := a.StartTerminal(dir, 80, 24)
+	first, err := a.StartTerminal(dir, 80, 24, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := a.StartTerminal(os.Getenv("HOME"), 80, 24)
+	second, err := a.StartTerminal(os.Getenv("HOME"), 80, 24, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func TestTerminalSessions(t *testing.T) {
 	send(second, "printf '%s\\n' \"${MDGEEK_TEST:-independent}\"; exit\n")
 	waitFor(second, "independent")
 
-	idle, err := a.StartTerminal(dir, 80, 24)
+	idle, err := a.StartTerminal(dir, 80, 24, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,13 +94,15 @@ func TestTerminalDetectsForegroundAssistant(t *testing.T) {
 	t.Setenv("HOME", dir)
 	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
 	for _, name := range []string{"codex", "claude"} {
-		if err := os.Symlink("/bin/sleep", filepath.Join(dir, name)); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(`#!/bin/bash
+exec -a "${0##*/}" sleep 30
+`), 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	a := NewApp()
 	t.Cleanup(a.closeTerminals)
-	id, err := a.StartTerminal(dir, 80, 24)
+	id, err := a.StartTerminal(dir, 80, 24, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,5 +128,63 @@ func TestTerminalDetectsForegroundAssistant(t *testing.T) {
 		waitForColor(true)
 		send("\x03")
 		waitForColor(false)
+	}
+}
+
+func TestResumeTerminalConversation(t *testing.T) {
+	const uuid = "01a2bb48-2fc6-7e30-914a-71eb36623d73"
+	dir := t.TempDir()
+	t.Setenv("SHELL", "/bin/bash")
+	t.Setenv("HOME", dir)
+	t.Setenv("CODEX_HOME", dir)
+	t.Setenv("CLAUDE_CONFIG_DIR", dir)
+	t.Setenv("PATH", dir+":"+os.Getenv("PATH"))
+	for _, folder := range []string{"sessions", "thread-writer-locks"} {
+		if err := os.Mkdir(filepath.Join(dir, folder), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := NewApp()
+	t.Cleanup(a.closeTerminals)
+	for _, tool := range []string{"codex", "claude"} {
+		script := `#!/bin/bash
+case "${0##*/}" in
+codex)
+    [[ $1 == -c && $2 == 'tui.terminal_title=["thread-id"]' && $3 == resume ]] || exit 1
+    touch "thread-writer-locks/$4.lock" ;;
+claude)
+    [[ $1 == --resume ]] || exit 1
+    printf '{"pid":%s,"sessionId":"%s","cwd":"%s"}' "$$" "$2" "$PWD" > "sessions/$$.json" ;;
+esac
+exec -a "${0##*/}" sleep 30
+`
+		if err := os.WriteFile(filepath.Join(dir, tool), []byte(script), 0700); err != nil {
+			t.Fatal(err)
+		}
+		want := Conversation{tool + ":" + uuid, dir}
+		id, err := a.StartTerminal(dir, 80, 24, want.Resume)
+		if err != nil {
+			t.Fatal(err)
+		}
+		deadline := time.Now().Add(4 * time.Second)
+		for a.TerminalConversation(id, uuid[:29]+"...") != want {
+			if time.Now().After(deadline) {
+				t.Fatalf("could not identify resumed %s", tool)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		a.CloseTerminal(id)
+	}
+	locks := filepath.Join(dir, "thread-writer-locks")
+	if err := os.WriteFile(filepath.Join(locks, uuid[:35]+"4.lock"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if codexThread(locks, uuid[:29]+"...") != "" {
+		t.Fatal("ambiguous title matched")
+	}
+	for _, invalid := range []string{"bash:" + uuid, "claude:" + uuid + "; echo unsafe", "codex:--last"} {
+		if resumeCommand(invalid) != "" {
+			t.Fatal("accepted unsafe command")
+		}
 	}
 }

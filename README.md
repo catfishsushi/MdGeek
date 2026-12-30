@@ -3,6 +3,46 @@
 A Markdown editor with WYSIWYG and source views, tabs, a file tree, and themes. It comes as a Windows
 desktop app and as a browser version for PCs that block unsigned programs.
 
+## Linux desktop dictation
+
+In a terminal tab or page chat, click **Dictate** or press **Ctrl+Shift+D**.
+Speak into your default microphone, then use the same shortcut or click **Stop**.
+Recording stops automatically after two minutes. Edit the transcript and click
+**Insert**. Check the prompt before pressing Enter. Escape cancels dictation.
+
+Whisper runs locally in English. Audio stays in memory and is discarded after
+transcription or cancellation. Sending the prompt shares the text with the
+selected assistant as usual.
+
+For setup on Linux Mint, install uv, curl and pulseaudio-utils, then run
+`bash setup-whisper.sh` from the project folder. It installs pywhispercpp and
+the English base model (148 MB) under `~/.local/share/mdgeek/whisper`.
+The app needs no network connection for dictation.
+
+## Desktop page chat
+
+Click Clippy in the lower right of a Markdown or HTML tab. Enter sends a question,
+Shift+Enter adds a line, and Escape closes the panel. Each tab and provider has
+its own conversation. Closing the tab clears it.
+
+On Markdown tabs, ask Clippy to edit the page, then choose **Review changes**
+to compare the proposal with your text. **Apply changes** uses normal autosave.
+If the page changed while you waited, ask again. HTML and SQL are read-only in chat.
+
+Send includes the current source (including unsaved edits and HTML comments),
+your question and up to six recent exchanges. SQL tabs send only the query and
+chat, excluding results and connection settings. Pages over 160 KB are rejected.
+
+- Ollama is the default for each tab. It uses `http://192.168.50.135:11434` and
+  defaults to `qwen3:14b`. The model dropdown refreshes when you open chat.
+  Each tab remembers its choice until closed. Switching models keeps the conversation.
+  To override the starting model, launch with
+  `MDGEEK_OLLAMA_MODEL=your-model ./build/bin/MdGeek` from the project folder.
+- OpenAI (Codex) sends the page to OpenAI through the installed Codex CLI.
+  Sign in with ChatGPT. Your plan's Codex usage limits apply.
+- Claude appears if Claude Code is installed. It uses that program's account
+  and billing settings. MdGeek never switches to a cloud provider on failure.
+
 ## Browser version and installing
 
 Open https://catfishsushi.github.io/MdGeek/ in **Edge or Chrome** on a computer. Firefox and Safari
@@ -25,8 +65,15 @@ opened straight from disk, without installing or offline use.
 
 ## Building
 
-- **Desktop app:** `wails build` in the repo root. The installer is `build/bin/MdGeek-amd64-installer.exe`
-  when built with `wails build -nsis`.
+- **Desktop app:** Run `wails build` in the repo root.
+- **Windows x64 for one user:** With NSIS installed, run
+  `wails build -platform windows/amd64 -nsis -installscope user` from Linux.
+  `build/bin/MdGeek-amd64-user-installer.exe` installs under
+  `%LOCALAPPDATA%\Programs\MdGeek` and registers shortcuts and Markdown files
+  for the current user. It requests no administrator privileges. Workplace
+  policies can still block unsigned apps.
+- **Windows x64 for all users:** Omit `-installscope user` to build
+  `build/bin/MdGeek-amd64-installer.exe`, which requests administrator access.
 - **Browser version:** `cd frontend`, then `npm run build:web`. Output is `frontend/dist-web/`.
   `npm run preview:web` serves it at http://localhost:4173, where installing and offline use work
   without HTTPS.

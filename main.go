@@ -16,6 +16,7 @@ var assets embed.FS
 
 func main() {
 	app := NewApp()
+	app.sqlVariables = takeSQLVariables()
 
 	err := wails.Run(&options.App{
 		Title:     "MdGeek",
@@ -43,7 +44,9 @@ func main() {
 		},
 		OnStartup: app.startup,
 		OnShutdown: func(_ context.Context) {
+			app.CancelDictation()
 			app.closeSQL()
+			app.chats.Range(func(id, _ any) bool { app.CancelChat(id.(string)); return true })
 			app.closeTerminals()
 		},
 		OnBeforeClose: app.beforeClose,

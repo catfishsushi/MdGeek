@@ -6,12 +6,13 @@ import { CancelQuery, CloseSQLServer, PickSQLite, RunSQLite, RunSQLServer } from
 import { backend } from './backend';
 import { lookExtensions, type SourceLook } from './editors';
 import { basename } from './paths';
-import { connectServer, serverLabel, type ServerSession } from './sql-server';
+import { connectServer, type ServerSession } from './sql-server';
 import './sql.css';
 
 export interface SqlTab {
   sqlNumber: number;
   title: string;
+  queryText(): string;
   setLook(look: SourceLook): void;
   show(visible: boolean): void;
   close(): void;
@@ -195,10 +196,10 @@ export function createSqlTab(host: HTMLElement, look: SourceLook, divider: Divid
         session = next;
         path = '';
       }
-      const label = session ? serverLabel(session.profile) : path;
+      const label = session ? session.target : path;
       find('.sql-path').textContent = find('.sql-path').title = label;
       find('.sql-mode').textContent = session ? 'SQL Server · SELECT' : 'Read-only';
-      tab.title = 'SQL ' + sqlNumber + ' · ' + (session ? session.profile.database : basename(path));
+      tab.title = 'SQL ' + sqlNumber + ' · ' + (session ? session.profile.name || session.profile.database || session.profile.variable : basename(path));
       const doc = view.state.doc.toString();
       const starter = session ? serverExample : listTables;
       view.dispatch({
@@ -232,6 +233,7 @@ export function createSqlTab(host: HTMLElement, look: SourceLook, divider: Divid
 
   const tab: SqlTab = {
     sqlNumber,
+    queryText: () => view.state.doc.toString(),
     title: 'SQL ' + sqlNumber,
     setLook(next) { view.dispatch({ effects: theme.reconfigure(lookExtensions(next)) }); },
     show(visible) {

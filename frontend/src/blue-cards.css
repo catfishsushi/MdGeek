@@ -98,7 +98,7 @@
 :is(.th-light, .th-dark) #sidebar[hidden] + #content { margin-left: 8px; }
 :is(.th-light, .th-dark) #tab-strip { background: var(--panel); }
 :is(.th-light, .th-dark) #content .tabs { background: var(--panel); padding-block: 5px; }
-:is(.th-light, .th-dark) #content :is(.tab, .tab-group) { border-radius: 7px; border-bottom: 1px solid transparent; }
+:is(.th-light, .th-dark) #content .tab { border-radius: 7px; border-bottom: 1px solid transparent; }
 :is(.th-light, .th-dark) #content .tab:hover { background: var(--hover); }
 :is(.th-light, .th-dark) #content .tab.active {
   color: var(--acc);

@@ -49,7 +49,7 @@ function cell(text: string | null, cls: string): HTMLElement {
 export type Resolution = 'mine' | 'theirs' | 'cancel';
 
 /** Shows the diff in the modal and resolves with the user's choice. */
-export function showDiff(modal: HTMLElement, fileName: string, mine: string, theirs: string): Promise<Resolution> {
+export function showDiff(modal: HTMLElement, fileName: string, mine: string, theirs: string, proposal = false): Promise<Resolution> {
   return new Promise((resolve) => {
     const dialog = document.createElement('div');
     dialog.className = 'dialog';
@@ -63,6 +63,7 @@ export function showDiff(modal: HTMLElement, fileName: string, mine: string, the
     const cols = document.createElement('div');
     cols.className = 'diff-cols';
     cols.innerHTML = '<div>Your version (in this app)</div><div>Version on disk</div>';
+    if (proposal) cols.lastElementChild!.textContent = 'Proposed changes';
     diff.appendChild(cols);
     for (const row of buildRows(mine, theirs)) {
       const r = document.createElement('div');
@@ -80,9 +81,10 @@ export function showDiff(modal: HTMLElement, fileName: string, mine: string, the
     };
     for (const [label, r] of [
       ['Cancel', 'cancel'],
-      ['Take disk version', 'theirs'],
+      [proposal ? 'Apply changes' : 'Take disk version', 'theirs'],
       ['Keep my version', 'mine'],
     ] as const) {
+      if (proposal && r === 'mine') continue;
       const b = document.createElement('button');
       b.textContent = label;
       b.addEventListener('click', () => done(r));
@@ -92,5 +94,6 @@ export function showDiff(modal: HTMLElement, fileName: string, mine: string, the
     dialog.append(head, diff, foot);
     modal.replaceChildren(dialog);
     modal.hidden = false;
+    if (proposal) foot.querySelector('button')!.focus();
   });
 }

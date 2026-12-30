@@ -5,11 +5,13 @@ import (
 	"database/sql"
 	"errors"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/microsoft/go-mssqldb/integratedauth"
 	"github.com/microsoft/go-mssqldb/msdsn"
 	_ "github.com/ncruces/go-sqlite3/driver"
 )
@@ -46,6 +48,40 @@ func TestSQLServerConfig(t *testing.T) {
 	profile.Port = 0
 	if _, err := profile.config("", false); err == nil {
 		t.Fatal("accepted empty password")
+	}
+}
+
+func TestWindowsAuthentication(t *testing.T) {
+	p := SQLServerProfile{Host: "reports.local", Database: "Sales", User: `OFFICE\ted`}
+	if _, err := p.config("secret", false); err == nil {
+		t.Fatal("SQL login accepted a Windows account")
+	}
+	p.WindowsAuth = true
+	if runtime.GOOS != "windows" {
+		for _, user := range []string{"", "ted", `OFFICE\`, `\ted`, `OFFICE\ted\extra`} {
+			bad := p
+			bad.User = user
+			if _, err := bad.config("secret", false); err == nil {
+				t.Errorf("accepted invalid login %q", user)
+			}
+		}
+		if _, err := p.config("", false); err == nil {
+			t.Fatal("NTLM requires a password")
+		}
+	}
+	cfg, err := p.config("secret", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS == "windows" {
+		if cfg.Parameters["authenticator"] != "winsspi" || cfg.User != "" || cfg.Password != "" {
+			t.Fatal("expected the current Windows account")
+		}
+	} else if cfg.Parameters["authenticator"] != "ntlm" || cfg.User != p.User || cfg.Password != "secret" {
+		t.Fatal("expected NTLM with domain credentials")
+	}
+	if auth, err := integratedauth.GetIntegratedAuthenticator(cfg); err != nil || auth == nil {
+		t.Fatalf("Windows authentication unavailable: %v", err)
 	}
 }
 
@@ -127,7 +163,7 @@ func TestLiveSQLServer(t *testing.T) {
 	if host == "" {
 		t.Skip("no test SQL Server configured")
 	}
-	profile := SQLServerProfile{Host: host, Database: os.Getenv("MDGEEK_TEST_MSSQL_DATABASE"), User: os.Getenv("MDGEEK_TEST_MSSQL_USER")}
+	profile := SQLServerProfile{WindowsAuth: os.Getenv("MDGEEK_TEST_MSSQL_WINDOWS_AUTH") == "1", Host: host, Database: os.Getenv("MDGEEK_TEST_MSSQL_DATABASE"), User: os.Getenv("MDGEEK_TEST_MSSQL_USER")}
 	if port := os.Getenv("MDGEEK_TEST_MSSQL_PORT"); port != "" {
 		var err error
 		profile.Port, err = strconv.Atoi(port)
@@ -137,7 +173,7 @@ func TestLiveSQLServer(t *testing.T) {
 	}
 	app := &App{ctx: t.Context()}
 	defer app.closeSQL()
-	id, err := app.ConnectSQLServer(profile, os.Getenv("MDGEEK_TEST_MSSQL_PASSWORD"), false, false)
+	id, err := app.connectSQLServer(profile, os.Getenv("MDGEEK_TEST_MSSQL_PASSWORD"), false, false)
 	if err != nil {
 		t.Fatal(err)
 	}

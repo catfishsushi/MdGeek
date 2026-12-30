@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"mime"
 	"net/http"
 	"os"
@@ -16,11 +17,14 @@ import (
 
 // App holds the Go side of MdGeek. Its exported methods are callable from the frontend.
 type App struct {
-	ctx       context.Context
-	closing   bool
-	terminals terminalSessions
-	queries   sync.Map // run ID to context.CancelFunc
-	servers   sync.Map // SQL Server session ID to *sql.DB
+	dictation    dictationState
+	sqlVariables map[string]string
+	ctx          context.Context
+	closing      bool
+	terminals    terminalSessions
+	queries      sync.Map // run ID to context.CancelFunc
+	chats        sync.Map // chat request ID to context.CancelFunc
+	servers      sync.Map // SQL Server session ID to *sql.DB
 }
 
 // Entry is one item in the sidebar file tree.
@@ -205,32 +209,41 @@ func (a *App) PickFolder() (string, error) {
 	return runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{Title: "Open folder"})
 }
 
-// NewFile asks where to save a new Markdown or HTML file, starting in near's folder (near may be a file or a
-// folder; "" lets Windows choose), and creates it empty. Returns its path, or "" if the user cancelled.
-// If the chosen file already exists it is left unchanged, so it simply opens.
-func (a *App) NewFile(near string) (string, error) {
-	dir := ""
+// An empty kind keeps both formats available for File > New and Ctrl+N.
+func newFileOptions(kind string) (runtime.SaveDialogOptions, error) {
+	md := runtime.FileFilter{DisplayName: "Markdown (*.md;*.markdown)", Pattern: "*.md;*.markdown"}
+	html := runtime.FileFilter{DisplayName: "HTML (*.html;*.htm)", Pattern: "*.html;*.htm"}
+	switch kind {
+	case "html":
+		return runtime.SaveDialogOptions{Title: "New HTML file", DefaultFilename: "Untitled.html", Filters: []runtime.FileFilter{html}}, nil
+	case "md":
+		return runtime.SaveDialogOptions{Title: "New Markdown file", DefaultFilename: "Untitled.md", Filters: []runtime.FileFilter{md}}, nil
+	case "":
+		return runtime.SaveDialogOptions{Title: "New file", DefaultFilename: "Untitled.md", Filters: []runtime.FileFilter{md, html}}, nil
+	default:
+		return runtime.SaveDialogOptions{}, errors.New("unknown file type")
+	}
+}
+
+// NewFile prompts for a location near the active file and opens existing files unchanged.
+func (a *App) NewFile(near, kind string) (string, error) {
+	options, err := newFileOptions(kind)
+	if err != nil {
+		return "", err
+	}
 	if near != "" {
 		if info, err := os.Stat(near); err == nil && info.IsDir() {
-			dir = near
+			options.DefaultDirectory = near
 		} else if info, err := os.Stat(filepath.Dir(near)); err == nil && info.IsDir() {
-			dir = filepath.Dir(near)
+			options.DefaultDirectory = filepath.Dir(near)
 		}
 	}
-	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		Title:            "New file",
-		DefaultDirectory: dir,
-		DefaultFilename:  "Untitled.md",
-		Filters: []runtime.FileFilter{
-			{DisplayName: "Markdown (*.md;*.markdown)", Pattern: "*.md;*.markdown"},
-			{DisplayName: "HTML (*.html;*.htm)", Pattern: "*.html;*.htm"},
-		},
-	})
+	path, err := runtime.SaveFileDialog(a.ctx, options)
 	if err != nil || path == "" {
 		return "", err
 	}
 	if !isEditable(path) {
-		path += ".md"
+		path += filepath.Ext(options.DefaultFilename)
 	}
 	// O_EXCL: create only if missing, never empty out a file that's already there.
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)

@@ -1,0 +1,72 @@
+.chat-launch, #page-chat {
+  position: fixed;
+  bottom: 18px;
+  z-index: 25;
+}
+.btn.chat-launch {
+  right: 22px;
+  height: auto;
+  padding: 8px 12px 8px 8px;
+  border-radius: 16px;
+  background: #000;
+  color: #7aff91;
+  border: none;
+  box-shadow: var(--menushadow);
+}
+.btn.chat-launch:hover:not(:disabled) {
+  background: #08180e;
+}
+.btn.chat-launch:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.chat-launch :is(img, canvas) { height: 136px; width: 100px; object-fit: contain; }
+.chat-launch img { padding-top: 40px; }
+.chat-launch[hidden], #page-chat[hidden] { display: none; }
+#page-chat {
+  right: 22px;
+  bottom: 182px;
+  width: min(392px, 100vw - 36px);
+  height: min(440px, 100vh - 202px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--menuline);
+  border-radius: 14px;
+  background: var(--menu);
+  color: var(--ink);
+  box-shadow: var(--menushadow);
+  font-size: 14px;
+  line-height: 1.45;
+}
+#page-chat :is(header, footer) { display: flex; gap: 7px; align-items: center; }
+#page-chat header { flex-wrap: wrap; }
+#page-chat .model { width: 100%; }
+#page-chat header strong { margin-right: auto; }
+#page-chat .btn { padding: 0 10px; }
+#page-chat .close { font-size: 20px; }
+#page-chat :is(select, textarea) {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  padding: 6px 8px;
+  border: 1px solid var(--btnline);
+  border-radius: 7px;
+}
+#page-chat textarea { flex: 1; min-width: 0; resize: none; }
+#page-chat .chat-page { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; font-weight: 600; }
+#page-chat .chat-log {
+  flex: 1;
+  overflow: auto;
+  padding: 10px;
+  background: var(--panel);
+  border-radius: 8px;
+  user-select: text;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#page-chat .chat-log strong { display: block; color: var(--accink); font-size: 12px; }
+#page-chat .chat-log div + strong { margin-top: 14px; }
+#page-chat small { color: var(--ink2); }
+#page-chat .chat-status:empty { display: none; }

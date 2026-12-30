@@ -47,11 +47,11 @@ export interface Backend {
   getDefaultFolder(): Promise<string>;
   setDefaultFolder(path: string): Promise<void>;
   /**
-   * Asks where to save a new Markdown file, starting in the folder of near (a file or folder path; ""
+   * Asks where to save a new Markdown or HTML file, starting in the folder of near (a file or folder path; ""
    * lets the system choose), and creates it empty. Returns its path, or "" if cancelled. Choosing a file
    * that already exists opens it unchanged.
    */
-  newFile(near: string): Promise<string>;
+  newFile(near: string, kind: 'md' | 'html' | ''): Promise<string>;
   /** Asks where to save an exported file and writes it. Returns where it went, or "" if cancelled. */
   saveExport(defaultName: string, content: string): Promise<string>;
   /** Opens a web link, or a local file that isn't Markdown, outside the app. */
