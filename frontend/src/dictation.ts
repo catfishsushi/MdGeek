@@ -1,3 +1,5 @@
+import { voiceWave } from './voice-wave';
+import { EventsOn } from '../wailsjs/runtime/runtime';
 import { CancelDictation, FinishDictation, StartDictation } from '../wailsjs/go/main/App';
 
 type Insert = (text: string) => string | void;
@@ -28,6 +30,10 @@ async function dictate(insert: Insert) {
   dialog.setAttribute('aria-label', 'Local dictation');
   dialog.innerHTML = `<h2>Local dictation</h2>
     <div role="status">Starting microphone…</div>
+    <svg class="voice-wave" viewBox="0 0 320 56" preserveAspectRatio="none" aria-hidden="true">
+      <line x1="0" x2="320" y1="28" y2="28" opacity=".3"/>
+      <path stroke-width="3" stroke-linecap="round"/>
+    </svg>
     <textarea hidden rows="5" aria-label="Edit transcript"></textarea>
     <div class="dialog-foot"><button class="btn">Cancel</button>
     <button class="btn pri" disabled>Stop</button></div>`;
@@ -35,10 +41,25 @@ async function dictate(insert: Insert) {
   const status = dialog.querySelector('div')!;
   const input = dialog.querySelector('textarea')!;
   const [cancel, action] = Array.from(dialog.querySelectorAll('button'));
+  const wave = dialog.querySelector('svg')!;
+  const bars = wave.querySelector('path')!;
+  const updateWave = voiceWave();
+  const unsubscribe = EventsOn('dictation-peak', (peak: number) => {
+    const heights = updateWave(peak);
+    const start = 64 - heights.length;
+    bars.setAttribute('d', heights.map((height, i) =>
+      height ? `M${(start + i) * 5 + 2.5} ${28 - height}v${height * 2}` : '').join(''));
+  });
+  function stopWave() {
+    if (wave.hasAttribute('hidden')) return;
+    unsubscribe();
+    wave.setAttribute('hidden', '');
+  }
   let timer = 0;
   let closing = false;
   let pending = true;
   function fail(error: unknown) {
+    stopWave();
     status.textContent = String(error);
     action.hidden = true;
     cancel.textContent = 'Close';
@@ -48,6 +69,7 @@ async function dictate(insert: Insert) {
   async function close() {
     if (closing) return;
     closing = true;
+    stopWave();
     window.clearTimeout(timer);
     action.disabled = cancel.disabled = true;
     try {
@@ -78,6 +100,7 @@ async function dictate(insert: Insert) {
     timer = window.setTimeout(() => action.click(), 120000);
   }, error => { pending = false; fail(error); });
   action.onclick = async () => {
+    stopWave();
     window.clearTimeout(timer);
     action.disabled = true;
     status.textContent = 'Transcribing on this computer…';

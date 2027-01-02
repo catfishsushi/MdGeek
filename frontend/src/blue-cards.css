@@ -80,7 +80,7 @@
 }
 :is(.th-light, .th-dark) .tree-root:nth-child(3n+2) { --tone: #1688ae; }
 :is(.th-light, .th-dark) .tree-root:nth-child(3n) { --tone: #7055ce; }
-:is(.th-light, .th-dark) .tree-root > .node { flex: none; min-height: 36px; font-size: 14px; }
+:is(.th-light, .th-dark) .tree-root > .node { flex: none; min-height: 36px; font-size: 16px; }
 :is(.th-light, .th-dark) .tree-root > .dir .ic {
   color: color-mix(in srgb, var(--tone) 65%, var(--ink));
   fill: color-mix(in srgb, currentColor 16%, transparent);

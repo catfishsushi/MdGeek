@@ -18,10 +18,16 @@ const defaults = {
   useBoldBackground: 'false',
   boldBackground: '#43354c',
   tabFont: 'sans-serif',
-  tabSize: '15',
+  tabSize: '17',
   tabWeight: '700',
   tabStyle: 'normal',
 };
+
+const launchCommands = {
+  Codex: 'codex',
+  Hermes: 'ssh -t newserver .local/bin/hermes',
+};
+export type TerminalAgent = keyof typeof launchCommands;
 
 export interface TerminalTab {
   terminalNumber: number;
@@ -44,6 +50,11 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
     const saved = JSON.parse(await backend.getSetting('terminalStyle') || '{}');
     for (const key of Object.keys(defaults) as (keyof typeof defaults)[]) {
       if (typeof saved?.[key] === 'string') style[key] = saved[key];
+    }
+    // Increase older saved sizes once, keeping Styling in actual pixels.
+    if (!saved?.version && typeof saved?.tabSize === 'string') {
+      const size = Number(saved.tabSize);
+      style.tabSize = size >= 8 && size <= 32 ? String(size + 2) : defaults.tabSize;
     }
   } catch {
     // An old or damaged setting can be replaced from Styling.
@@ -72,7 +83,8 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
   const updates = new Set<() => void>();
   let next = 0;
 
-  function create(dir: string, onSessionChange: (tab: TerminalTab) => void, resume = ''): TerminalTab {
+  function create(dir: string, onSessionChange: (tab: TerminalTab) => void,
+                  { resume = '', agent }: { resume?: string; agent?: TerminalAgent } = {}): TerminalTab {
     const screen = document.createElement('div');
     screen.className = 'terminal-screen';
     screen.style.backgroundColor = style.background;
@@ -231,6 +243,7 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
           return;
         }
         id = session;
+        if (agent) send(new TextEncoder().encode(launchCommands[agent] + '\r'));
         setSize(terminal.cols, terminal.rows);
         void poll();
       } catch (error) {
@@ -243,7 +256,7 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
       terminalNumber: ++next,
       startDir: dir,
       conversation: resume ? { dir, resume } : undefined,
-      name: '',
+      name: agent ?? '',
       assistantActive: false,
       screen,
       show(visible) {
@@ -278,7 +291,7 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
   const form = dialog.querySelector('form')!;
   let save = Promise.resolve();
   function saveStyle() {
-    const value = JSON.stringify(style);
+    const value = JSON.stringify({ ...style, version: 2 });
     save = save.then(() => backend.setSetting('terminalStyle', value))
       .catch((error) => report('Could not save terminal styling. ' + error));
   }

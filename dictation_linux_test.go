@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -81,4 +83,21 @@ ffmpeg -loglevel error -f lavfi -i "flite=text='Please change the background col
 		t.Fatalf("got %q, %v", text, err)
 	}
 	t.Log(text)
+}
+
+func TestMicrophonePeaks(t *testing.T) {
+	var audio bytes.Buffer
+	var peaks []int
+	w := microphoneWriter{audio: &audio, report: func(peak int) { peaks = append(peaks, peak) }}
+	raw := make([]byte, 4801)
+	raw[1599] = 0x80 // Most negative sample across a split write.
+	raw[1600], raw[1601] = 0x34, 0x12
+	w.Write(raw[:1599])
+	if len(peaks) != 0 {
+		t.Fatal("reported an incomplete window")
+	}
+	w.Write(raw[1599:])
+	if !slices.Equal(peaks, []int{32768, 0x1234, 0}) || !bytes.Equal(audio.Bytes(), raw) {
+		t.Fatalf("peaks %v, preserved audio: %v", peaks, bytes.Equal(audio.Bytes(), raw))
+	}
 }
