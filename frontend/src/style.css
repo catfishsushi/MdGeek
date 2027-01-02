@@ -477,19 +477,30 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
   flex: none;
   display: flex;
   flex-direction: column;
-  padding: 2px 8px 12px 10px;
+  padding: 2px 12px 12px 10px;
   background: var(--side);
-  resize: horizontal;
+  position: relative;
   overflow: hidden;
 }
 #sidebar[hidden] { display: none; }
+#sidebar-grip {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 56px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
 /* The Explorer show/hide button: the picture's left strip is filled in while the Explorer is showing. */
 #app #btn-sidebar .strip { stroke: none; }
 #app #btn-sidebar[aria-expanded="true"] .strip { fill: currentColor; opacity: .45; }
 #sidebar-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 6px 4px 12px 6px; }
 .side-name { min-width: 0; }
-.eyebrow { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); }
-.fname { font-weight: 600; font-size: 14px; margin-top: 4px; display: flex; align-items: center; gap: 7px; min-width: 0; }
+.eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); }
+.fname { font-weight: 600; font-size: 16px; margin-top: 4px; display: flex; align-items: center; gap: 7px; min-width: 0; }
 .fname .ic { color: var(--acc); display: none; }
 #sidebar.has-items .fname .ic { display: block; }
 #sidebar-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -504,9 +515,9 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 .tree-root > .node { font-weight: 600; }
 .tree-root.expanded { flex: 1 1 0; min-height: 98px; }
 .tree-root > .children { flex: 1; min-height: 0; overflow: auto; }
-.tree-empty { padding: 8px 6px; color: var(--ink2); font-size: 13px; }
-.side-empty { margin: 4px; padding: 16px 14px; border: 1px dashed var(--btnline); border-radius: 10px; color: var(--ink2); font-size: 13px; line-height: 1.5; }
-.node { display: flex; align-items: center; min-height: 32px; border-radius: 7px; color: var(--ink); font-size: 13.5px; }
+.tree-empty { padding: 8px 6px; color: var(--ink2); font-size: 15px; }
+.side-empty { margin: 4px; padding: 16px 14px; border: 1px dashed var(--btnline); border-radius: 10px; color: var(--ink2); font-size: 15px; line-height: 1.5; }
+.node { display: flex; align-items: center; min-height: 32px; border-radius: 7px; color: var(--ink); font-size: 15.5px; }
 .node:hover { background: var(--hover); }
 #tree .node-action {
   display: flex;
@@ -532,9 +543,9 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 .node .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #tree .node-action:has(.rule-label) { height: auto; padding-block: 6px; text-align: left; }
 .node .rule-label { white-space: normal; overflow-wrap: anywhere; }
-.rule-label small { display: block; color: var(--ink2); font-size: 12.5px; font-weight: 400; }
+.rule-label small { display: block; color: var(--ink2); font-size: 14.5px; font-weight: 400; }
 .node.active .rule-label small { color: inherit; }
-.node .ext { margin-left: auto; font: 500 10.5px var(--mono); color: var(--ink2); }
+.node .ext { margin-left: auto; font: 500 12.5px var(--mono); color: var(--ink2); }
 #tree .node.favorite :is(.label, .ic, .ext) { color: #ffda45; }
 :is(.th-light, .th-neutral, .th-fantasy) #tree .node.favorite :is(.label, .ic, .ext) { color: #735700; }
 .tree-root > .node.favorite .remove { display: none; }
@@ -553,7 +564,7 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 #sidebar.drop-over { outline: 2px dashed var(--acc); outline-offset: -2px; }
 
 /* Footer: how many files are showing, and the folder's location. */
-.side-f { display: grid; gap: 4px; margin-top: auto; padding: 10px 6px 0; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink2); }
+.side-f { display: grid; gap: 4px; margin-top: auto; padding: 10px 6px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink2); }
 .side-count { display: none; justify-content: space-between; gap: 12px; }
 #sidebar.has-items .side-count { display: flex; }
 #sidebar-count { flex: none; }
@@ -616,6 +627,7 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 .splitter { flex: none; position: relative; width: 9px; margin: 0 -4px; z-index: 5; cursor: col-resize; touch-action: none; outline: none; }
 .splitter[hidden] { display: none; }
 .splitter::before { content: ""; position: absolute; inset: 0 4px; background: var(--line); transition: background .15s, inset .15s; }
+#sidebar-grip::after,
 .splitter::after {
   content: "";
   position: absolute;
@@ -631,6 +643,7 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
   transition: border-color .15s;
 }
 .splitter:hover::before, .splitter.dragging::before, .splitter:focus-visible::before { inset: 0 3px; background: var(--acc); }
+#sidebar-grip:is(:hover, :active, :focus-visible)::after,
 .splitter:hover::after, .splitter.dragging::after, .splitter:focus-visible::after { border-color: var(--acc); }
 /* While dragging, the editors mustn't select text or swallow the pointer. */
 #panes.resizing { cursor: col-resize; user-select: none; }
@@ -688,7 +701,34 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 /* Open files, above the path bar. */
 #content .tabs { flex: none; display: flex; gap: 2px; padding: 6px 8px 0; overflow-x: auto; overflow-y: hidden; background: var(--code); box-shadow: inset 0 -1px 0 var(--line); }
 #content .tabs:empty { display: none; }
-#content #group-tabs { padding-inline-start: 24px; }
+/* Join the open folder to its row, including the space between subtabs. */
+#content {
+  --group-base: var(--panel);
+  --group-fill: color-mix(in srgb, var(--acc) 20%, var(--group-base));
+}
+.th-scifi #content {
+  /* This theme's panel is transparent. Use a solid base across both rows. */
+  --group-base: var(--bg);
+}
+#content #tabs:has(.tab-group.active) { padding-bottom: 0; }
+#content #tabs .tab-group.active,
+#content #group-tabs .tab.active {
+  align-self: flex-end;
+  color: var(--ink);
+  border-color: transparent;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+#content #tabs .tab-group.active { background: var(--group-fill); }
+#content #group-tabs {
+  padding-bottom: 0;
+  padding-inline-start: 24px;
+  background: var(--group-fill);
+}
+#content #group-tabs .tab { color: var(--ink); }
+#content #group-tabs .tab.active {
+  background: var(--group-base);
+}
 #tab-group-dialog label[hidden], #btn-ungroup[hidden] { display: none; }
 .tab {
   position: relative;
@@ -701,7 +741,7 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
   border-bottom: 0;
   border-radius: 8px 8px 0 0;
   color: var(--ink2);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -714,14 +754,26 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 }
 .tab-group svg { flex: none; width: 15px; height: 15px; margin-inline-start: -2px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .tab:hover { color: var(--ink); background: transparent; }
-.tab.active { color: var(--ink); background: var(--panel); border-color: var(--line); box-shadow: inset 0 2px 0 var(--acc); }
-.tab.custom-color::after { content: ''; position: absolute; inset: 0 2px auto; height: 3px; border-radius: 3px; background: var(--tab-color); pointer-events: none; }
+.tab.active { color: var(--ink); background: var(--panel); border-color: var(--line); border-top-color: transparent; }
+/* Keep terminal status and custom colors visible beside the label. */
+.tab.custom-color:not(.group-ready)::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tab-color);
+  pointer-events: none;
+}
 .tab.drag-over { outline: 2px dashed var(--acc); outline-offset: -2px; }
 .tab.group-ready { outline-style: solid; }
 .tab.custom-color.group-ready::after {
   content: 'Group';
+  position: absolute;
   inset: 2px;
-  height: auto;
+  border-radius: 3px;
+  pointer-events: none;
   display: grid;
   place-items: center;
   background: var(--panel);
@@ -731,6 +783,7 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 .tab .dirty { color: var(--acc); }
 .tab .conflict { color: var(--warn-line); font-weight: 700; }
 .tab .close { width: 20px; height: 20px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--ink3); line-height: 1; }
+#group-tabs .tab .close { width: 24px; height: 24px; font-size: 21px; }
 .tab .close:hover { background: var(--btnh); color: var(--ink); }
 
 /* Path bar: where the file is, and whether it's saved. */
@@ -1144,9 +1197,9 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 /* Sidebar: its own dark panel, cyan labels, square rows. */
 .th-scifi #sidebar { padding-top: 8px; }
 .th-scifi .ib, .th-scifi .node, .th-scifi .side-empty { border-radius: 0; }
-.th-scifi .eyebrow { color: var(--acc); letter-spacing: .14em; font-size: 12px; }
-.th-scifi .fname { font-size: 16px; letter-spacing: .04em; }
-.th-scifi .node { font-size: 15px; font-weight: 500; }
+.th-scifi .eyebrow { color: var(--acc); letter-spacing: .14em; font-size: 14px; }
+.th-scifi .fname { font-size: 18px; letter-spacing: .04em; }
+.th-scifi .node { font-size: 17px; font-weight: 500; }
 .th-scifi .node.active { text-shadow: 0 0 10px rgba(63, 208, 240, .6); }
 
 .th-scifi .dialog { border-color: var(--acc); border-radius: 0; box-shadow: 0 0 24px var(--glow); }
@@ -1182,8 +1235,8 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 .th-scifi #content > * { position: relative; }
 
 .th-scifi #content .tabs { background: rgba(4, 11, 18, .85); }
-.th-scifi .tab { border-radius: 0; text-transform: uppercase; letter-spacing: .06em; font-size: 14px; font-weight: 600; }
-.th-scifi .tab.active { background: rgba(4, 11, 18, .78); border-color: rgba(63, 208, 240, .35); text-shadow: 0 0 10px rgba(63, 208, 240, .6); }
+.th-scifi .tab { border-radius: 0; text-transform: uppercase; letter-spacing: .06em; font-size: 16px; font-weight: 600; }
+.th-scifi .tab.active { background: rgba(4, 11, 18, .78); border-color: rgba(63, 208, 240, .35); border-top-color: transparent; text-shadow: 0 0 10px rgba(63, 208, 240, .6); }
 .th-scifi .tab .close { border-radius: 0; letter-spacing: 0; }
 
 .th-scifi #content .dochead { background: rgba(4, 11, 18, .78); font-family: var(--mono); font-size: 12px; letter-spacing: .04em; }
@@ -1246,7 +1299,8 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
   font-family: var(--disp);
   letter-spacing: .06em;
 }
-.th-fantasy :is(.btn, .seg-b, .exp .lbl, .exp button, .sel .k, .sel .v, .opt, .tab) { font-size: 13px; font-weight: 600; }
+.th-fantasy :is(.btn, .seg-b, .exp .lbl, .exp button, .sel .k, .sel .v, .opt) { font-size: 13px; font-weight: 600; }
+.th-fantasy .tab { font-weight: 600; }
 .th-fantasy :is(button, .btn, .seg, .seg-b, .exp, .sel, .menu, .opt, .sw, .ib, .node, .tab, .side-empty, .drop, .dialog, #toast) { border-radius: 3px; }
 
 /* Toolbar: dark leather with a gold double rule, like a book's tooled spine. Its controls re-point the
@@ -1286,8 +1340,8 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 /* Sidebar: parchment, with a hand-ruled edge. */
 .th-fantasy #sidebar { border-right: 1px solid var(--line); box-shadow: 1px 0 0 rgba(255, 248, 230, .5); }
 .th-fantasy .eyebrow, .th-fantasy .menu-h { color: var(--acc); }
-.th-fantasy .fname { font-size: 16px; }
-.th-fantasy .node { font-size: 15px; }
+.th-fantasy .fname { font-size: 18px; }
+.th-fantasy .node { font-size: 17px; }
 .th-fantasy .node.active { color: var(--accink); }
 
 /* The map: parchment with the imaginary map faint on it, and a darker, burnt-looking rim. */
@@ -1326,7 +1380,7 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 }
 
 .th-fantasy #content .tabs { background: rgba(214, 190, 140, .75); box-shadow: inset 0 -1px 0 var(--panelline); }
-.th-fantasy .tab.active { background: var(--panel); border-color: var(--panelline); color: var(--accink); box-shadow: inset 0 3px 0 var(--acc); }
+.th-fantasy .tab.active { background: var(--panel); border-color: var(--panelline); color: var(--accink); border-top-color: transparent; }
 .th-fantasy #content .dochead { background: rgba(244, 232, 202, .85); border-bottom-color: var(--panelline); font-style: italic; font-size: 14px; }
 
 /* The document: a sheet of finer parchment with a double ink frame, laid on the map. */
@@ -1640,10 +1694,10 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 }
 .terminal-screen { position: absolute; inset: 0; overflow: hidden; }
 .terminal-screen .xterm { height: 100%; padding: 8px; }
-.tab.tab-group,
+#content .tab.tab-group,
 .terminal-tab :is(.terminal-tab-name, .terminal-tab-edit) {
   font-family: var(--terminal-tab-font, sans-serif);
-  font-size: var(--terminal-tab-size, 15px);
+  font-size: var(--terminal-tab-size, 17px);
   font-weight: var(--terminal-tab-weight, 700);
   font-style: var(--terminal-tab-style, normal);
 }
@@ -1740,7 +1794,25 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 .context-menu .opt:is(:hover, :focus-visible) { background: var(--hover); }
 .context-menu .opt[hidden] { display: none; }
 
-dialog.dictation { width: min(480px, 90vw); }
+dialog.dictation {
+  position: fixed;
+  inset: auto 22px 18px auto;
+  margin: 0;
+  width: min(392px, 100vw - 44px);
+  border-radius: 14px;
+  box-shadow: var(--menushadow);
+}
+dialog.dictation::backdrop { background: #0002; }
+.dictation h2 { margin-bottom: 8px; }
+.dictation .voice-wave {
+  margin-top: 12px;
+  width: 100%;
+  height: 56px;
+  flex: none;
+  background: var(--panel);
+  stroke: var(--acc);
+  border-radius: 8px;
+}
 .dictation textarea {
   margin-top: 12px;
   padding: 10px;

@@ -86,6 +86,9 @@
                 <div id="sidebar-version"></div>
                 <div class="side-count"><span id="sidebar-count"></span><span id="sidebar-where"></span></div>
             </footer>
+            <div id="sidebar-grip" role="separator" tabindex="0" aria-label="Resize Explorer"
+                 aria-controls="sidebar" aria-orientation="vertical" aria-valuemin="180"
+                 title="Drag or use the left and right arrow keys to resize the Explorer"></div>
         </aside>
         <section id="content">
             <div id="tab-strip">
@@ -95,6 +98,8 @@
                         <button id="new-btn" class="btn" aria-haspopup="menu" aria-expanded="false" aria-controls="new-menu">New</button>
                         <div id="new-menu" class="menu file-menu" role="menu" aria-labelledby="new-btn" hidden>
                             <button id="btn-new-terminal" class="opt" role="menuitem" tabindex="-1" hidden>Terminal</button>
+                            <button id="btn-new-codex" class="opt" role="menuitem" tabindex="-1" hidden>Codex</button>
+                            <button id="btn-new-hermes" class="opt" role="menuitem" tabindex="-1" hidden>Hermes</button>
                             <button id="btn-new-sql" class="opt" role="menuitem" tabindex="-1">SQL</button>
                             <button id="btn-new-html" class="opt" role="menuitem" tabindex="-1">HTML</button>
                             <button id="btn-new-md" class="opt" role="menuitem" tabindex="-1">MD</button>
@@ -184,7 +189,7 @@
             <label>Terminal text color <input name="foreground" type="color"></label>
             <label>Terminal background <input name="background" type="color"></label>
             <label>Tab font <input name="tabFont" type="text" required></label>
-            <label>Tab font size (px) <input name="tabSize" type="number" min="8" max="32" required></label>
+            <label>Tab font size (px) <input name="tabSize" type="number" min="8" max="34" required></label>
             <label>Tab font weight
                 <select name="tabWeight">
                     <option value="300">Light</option>

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	_ "embed"
+	"encoding/binary"
 	"errors"
 	"os"
 	"os/exec"
@@ -12,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	wails "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 //go:embed whisper.py
@@ -30,6 +33,29 @@ type recording struct {
 	audio         bytes.Buffer
 	python, model string
 	finishing     bool
+}
+
+// Report one peak per 50 ms of 16 kHz mono audio. Keep the original
+// samples for Whisper, including any partial sample between writes.
+type microphoneWriter struct {
+	audio  *bytes.Buffer
+	report func(int)
+	offset int
+}
+
+func (w *microphoneWriter) Write(p []byte) (int, error) {
+	n, err := w.audio.Write(p)
+	const window = 800 * 2
+	data := w.audio.Bytes()
+	for len(data)-w.offset >= window {
+		peak := 0
+		for end := w.offset + window; w.offset < end; w.offset += 2 {
+			sample := int(int16(binary.LittleEndian.Uint16(data[w.offset:])))
+			peak = max(peak, sample, -sample)
+		}
+		w.report(peak)
+	}
+	return n, err
 }
 
 func (a *App) StartDictation() error {
@@ -58,7 +84,11 @@ func (a *App) StartDictation() error {
 	mic, stop := context.WithTimeout(r.ctx, 121*time.Second)
 	r.stop = stop
 	cmd := exec.CommandContext(mic, "parec", "--raw", "--format=s16le", "--channels=1", "--rate=16000", "--latency-msec=50", "--client-name=MdGeek")
-	cmd.Stdout = &r.audio
+	cmd.Stdout = &microphoneWriter{audio: &r.audio, report: func(peak int) {
+		if a.ctx != nil && mic.Err() == nil {
+			wails.EventsEmit(a.ctx, "dictation-peak", peak)
+		}
+	}}
 	if err := cmd.Start(); err != nil {
 		r.cancel()
 		return errors.New("Cannot start parec. Install pulseaudio-utils.")

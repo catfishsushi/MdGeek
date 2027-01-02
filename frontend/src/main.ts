@@ -27,7 +27,7 @@ import { Tree, TreeItem } from './tree';
 import { createChat } from './chat';
 import { moveRootTab, saveLayout, restoreLayout } from './tab-session';
 import type { SqlTab } from './sql';
-import type { TerminalTab } from './terminal';
+import type { TerminalAgent, TerminalTab } from './terminal';
 
 type View = 'wysiwyg' | 'source';
 type ThemeSetting = 'light' | 'dark' | 'retro' | 'scifi' | 'fantasy' | 'neutral' | 'dusk';
@@ -2537,9 +2537,37 @@ function setupTreeMenu(): void {
 
 backend.onOpenPaths((paths) => void openPaths(paths));
 
+const sidebar = $('sidebar');
+const sidebarGrip = $('sidebar-grip');
+const sidebarMin = Number(sidebarGrip.getAttribute('aria-valuemin'));
+const sidebarMax = () => Math.max(sidebarMin, Math.floor($('main').clientWidth / 2));
+function resizeSidebar(width: number): void {
+  sidebar.style.width = `${Math.max(sidebarMin, Math.min(sidebarMax(), width))}px`;
+}
+let gripOffset = 0;
+sidebarGrip.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0 || !event.isPrimary) return;
+  gripOffset = sidebar.offsetWidth - event.clientX;
+  sidebarGrip.setPointerCapture(event.pointerId);
+});
+sidebarGrip.addEventListener('pointermove', (event) => {
+  if (sidebarGrip.hasPointerCapture(event.pointerId)) resizeSidebar(event.clientX + gripOffset);
+});
+sidebarGrip.addEventListener('keydown', (event) => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  event.preventDefault();
+  resizeSidebar(sidebar.offsetWidth + (event.key === 'ArrowLeft' ? -10 : 10));
+});
+const sidebarSize = new ResizeObserver(() => {
+  if (sidebar.hidden) return;
+  sidebarGrip.setAttribute('aria-valuemax', String(sidebarMax()));
+  sidebarGrip.setAttribute('aria-valuenow', String(sidebar.offsetWidth));
+});
+sidebarSize.observe(sidebar);
+sidebarSize.observe($('main'));
+
 // Files dropped from File Explorer: on the left pane they're listed there, anywhere else they open in
 // their own tabs. The x and y are page coordinates, so the page can tell which part of the window got the drop.
-const sidebar = $('sidebar');
 setupTreeMenu();
 backend.onFileDrop((x, y, paths) => {
   sidebar.classList.remove('drop-over');
@@ -2724,25 +2752,31 @@ if (import.meta.env.MODE !== 'web') {
   terminalReady = import('./terminal').then(({ terminalTools }) => terminalTools($('terminal-screens'), $('content'), toast))
     .then((tools) => {
       if (!tools) return;
-      const open = $('btn-new-terminal');
       setupDictation($<HTMLButtonElement>('btn-dictate'), () => {
         const tab = current;
         if (tab && isTerminal(tab)) return text => tab.insertDictation(text);
         return undefined;
       });
       const style = $('btn-terminal-style');
-      open.hidden = style.hidden = false;
-      const build = makeTerminal = (dir: string, resume?: string) => tools.create(dir, (changedTab) => {
+      style.hidden = false;
+      const onSessionChange = (changedTab: TerminalTab) => {
         const button = terminalButtons.get(changedTab);
         if (button) applyTabColor(button, changedTab);
         void rememberLayout();
-      }, resume);
-      const createTerminal = (dir: string, group?: TabGroup) => addToolTab(build(dir), group);
-      open.addEventListener('click', () => {
-        const group = current ? tabGroups.get(current) : undefined;
-        createTerminal(terminalStartDir(group), group);
-      });
-      createFolderTerminal = createTerminal;
+      };
+      makeTerminal = (dir, resume) => tools.create(dir, onSessionChange, { resume });
+      createFolderTerminal = dir => addToolTab(tools.create(dir, onSessionChange));
+      const bindTerminal = (id: string, agent?: TerminalAgent) => {
+        const button = $(id);
+        button.hidden = false;
+        button.addEventListener('click', () => {
+          const group = current ? tabGroups.get(current) : undefined;
+          addToolTab(tools.create(terminalStartDir(group), onSessionChange, { agent }), group);
+        });
+      };
+      bindTerminal('btn-new-terminal');
+      bindTerminal('btn-new-codex', 'Codex');
+      bindTerminal('btn-new-hermes', 'Hermes');
       style.addEventListener('click', tools.style);
     }).catch((error) => toast('Could not load the terminal. ' + error));
 }
