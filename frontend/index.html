@@ -183,6 +183,26 @@
             <label>Terminal font size (px) <input name="fontSize" type="number" min="8" max="48" required></label>
             <label>Terminal text color <input name="foreground" type="color"></label>
             <label>Terminal background <input name="background" type="color"></label>
+            <fieldset class="terminal-fields emphasis-fields">
+                <legend>Emphasized text (bold output)</legend>
+                <label>Weight
+                    <select name="boldWeight">
+                        <option value="400">Regular</option>
+                        <option value="500">Medium</option>
+                        <option value="600">Semibold</option>
+                        <option value="700">Bold</option>
+                    </select>
+                </label>
+                <label>Text height (%) <input name="boldHeight" type="number" min="75" max="120" required></label>
+                <div class="emphasis-color">
+                    <label><input name="useBoldColor" type="checkbox"> Text color</label>
+                    <input name="boldColor" aria-label="Emphasized text color" type="color">
+                </div>
+                <div class="emphasis-color">
+                    <label><input name="useBoldBackground" type="checkbox"> Background</label>
+                    <input name="boldBackground" aria-label="Emphasized text background" type="color">
+                </div>
+            </fieldset>
             <label>Tab font <input name="tabFont" type="text" required></label>
             <label>Tab font size (px) <input name="tabSize" type="number" min="8" max="32" required></label>
             <label>Tab font weight

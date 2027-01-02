@@ -1689,6 +1689,19 @@ button.brand:hover, button.brand[aria-expanded="true"] { background: var(--hover
 #default-folder { display: block; padding: 10px; margin-bottom: 10px; border: 1px solid var(--btnline); border-radius: 6px; overflow-wrap: anywhere; user-select: text; }
 #settings-error:empty { display: none; }
 #settings .dialog-foot { padding: 14px 0 0; flex-wrap: wrap; }
+/* Scale vertically so changing emphasis preserves terminal columns. */
+.terminal-screen .xterm-rows .xterm-bold { transform: scaleY(var(--terminal-bold-height, 1)); }
+.custom-bold-color .xterm-rows .xterm-bold:not(.xterm-cursor):not(.xterm-decoration-top) {
+  color: var(--terminal-bold-color) !important;
+}
+.custom-bold-background .xterm-rows .xterm-bold:not(.xterm-cursor):not(.xterm-decoration-top) {
+  background-color: var(--terminal-bold-background) !important;
+}
+#terminal-style { max-height: 90vh; overflow-y: auto; }
+.emphasis-fields { min-width: 0; margin: 0; padding: 8px; border: 1px solid var(--btnline); }
+.emphasis-color { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 12px; }
+#terminal-style .emphasis-color label { display: flex; gap: 6px; }
+#terminal-style .emphasis-color input[type=checkbox] { width: auto; }
 .terminal-fields { display: grid; gap: 10px; }
 .compact-dialog label { display: grid; grid-template-columns: minmax(8em, 1fr) minmax(5em, 1fr); gap: 12px; align-items: center; }
 .compact-dialog :is(input, select) { width: 100%; min-width: 0; }

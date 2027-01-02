@@ -11,6 +11,12 @@ const defaults = {
   fontSize: '16',
   foreground: '#cdd6f4',
   background: '#1e1e2e',
+  boldWeight: '700',
+  boldHeight: '100',
+  useBoldColor: 'false',
+  boldColor: '#ff79ab',
+  useBoldBackground: 'false',
+  boldBackground: '#43354c',
   tabFont: 'sans-serif',
   tabSize: '15',
   tabWeight: '700',
@@ -43,19 +49,26 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
     // An old or damaged setting can be replaced from Styling.
   }
 
+  const weights: Record<string, 400 | 500 | 600 | 700> = { 400: 400, 500: 500, 600: 600, 700: 700 };
   const options = () => ({
+    fontWeightBold: weights[style.boldWeight] ?? 700,
     fontFamily: style.fontFamily,
     fontSize: Number(style.fontSize) || Number(defaults.fontSize),
     theme: { foreground: style.foreground, background: style.background, cursor: style.foreground },
   });
 
-  const applyTabs = () => {
+  const applyStyle = () => {
+    host.style.setProperty('--terminal-bold-height', String(Math.min(120, Math.max(75, Number(style.boldHeight) || 100)) / 100));
+    host.classList.toggle('custom-bold-color', style.useBoldColor === 'true');
+    host.classList.toggle('custom-bold-background', style.useBoldBackground === 'true');
+    host.style.setProperty('--terminal-bold-color', style.boldColor);
+    host.style.setProperty('--terminal-bold-background', style.boldBackground);
     bar.style.setProperty('--terminal-tab-font', style.tabFont);
     bar.style.setProperty('--terminal-tab-size', style.tabSize + 'px');
     bar.style.setProperty('--terminal-tab-weight', style.tabWeight);
     bar.style.setProperty('--terminal-tab-style', style.tabStyle);
   };
-  applyTabs();
+  applyStyle();
   const updates = new Set<() => void>();
   let next = 0;
 
@@ -271,15 +284,23 @@ export async function terminalTools(host: HTMLElement, bar: HTMLElement, report:
   }
   for (const key of Object.keys(defaults) as (keyof typeof defaults)[]) {
     const input = form.elements.namedItem(key) as HTMLInputElement | HTMLSelectElement;
-    input.value = style[key];
+    const checkbox = input instanceof HTMLInputElement && input.type === 'checkbox' ? input : undefined;
+    if (checkbox) checkbox.checked = style[key] === 'true';
+    else input.value = style[key];
     input.addEventListener('input', () => {
       if (!input.value.trim() || !input.checkValidity()) return;
-      style[key] = input.value.trim();
-      applyTabs();
+      style[key] = checkbox ? String(checkbox.checked) : input.value.trim();
+      updateColorInputs();
+      applyStyle();
       updates.forEach((update) => update());
     });
     input.addEventListener('change', saveStyle);
   }
+  function updateColorInputs() {
+    (form.elements.namedItem('boldColor') as HTMLInputElement).disabled = style.useBoldColor !== 'true';
+    (form.elements.namedItem('boldBackground') as HTMLInputElement).disabled = style.useBoldBackground !== 'true';
+  }
+  updateColorInputs();
   dialog.addEventListener('close', saveStyle);
   return { create, style: () => dialog.showModal() };
 }
